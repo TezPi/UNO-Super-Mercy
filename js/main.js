@@ -1090,8 +1090,11 @@ function renderOpponents(st) {
     seatEl.classList.toggle('is-frozen', p.frozenTurns > 0);
     seatEl.classList.toggle('is-targetable', isTargetable);
 
-    const pct = Math.min(100, Math.round((p.hand.length / mercyMax) * 100));
-    const fillCls = pct >= 80 ? 'danger' : pct >= 56 ? 'warn' : '';
+    const mercyOff = st.settings.mercyLimit >= 900;
+    const pct = mercyOff
+      ? Math.min(100, Math.round((p.hand.length / 40) * 100))
+      : Math.min(100, Math.round((p.hand.length / mercyMax) * 100));
+    const fillCls = mercyOff ? (pct >= 80 ? 'warn' : '') : (pct >= 80 ? 'danger' : pct >= 56 ? 'warn' : '');
 
     const tags = [];
     if (p.eliminated) tags.push('<span class="status-chip chip-ko">KO</span>');
@@ -1124,7 +1127,7 @@ function renderOpponents(st) {
       </div>
       <div class="mercy-bar-wrap">
         <div class="mercy-bar-track"><div class="mercy-bar-fill ${fillCls}" style="width:${pct}%"></div></div>
-        <span class="mercy-count">${p.hand.length}/${mercyMax}</span>
+        <span class="mercy-count">${mercyOff ? `${p.hand.length} lá` : `${p.hand.length}/${mercyMax}`}</span>
       </div>
     `;
 
@@ -1143,12 +1146,13 @@ function renderOpponents(st) {
 }
 
 function renderHumanProfile(me, isMyTurn, st) {
-  const mercyMax = st.settings.mercyLimit >= 900 ? 25 : st.settings.mercyLimit;
+  const mercyOff = st.settings.mercyLimit >= 900;
+  const mercyMax = mercyOff ? 40 : st.settings.mercyLimit;
   const pct = Math.min(100, Math.round((me.hand.length / mercyMax) * 100));
   const fillEl = document.getElementById('humanMercyFill');
   fillEl.style.width = `${pct}%`;
-  fillEl.className = `mercy-bar-fill ${pct >= 80 ? 'danger' : pct >= 56 ? 'warn' : ''}`;
-  document.getElementById('humanCardCount').textContent = `${me.hand.length}/${mercyMax}`;
+  fillEl.className = `mercy-bar-fill ${mercyOff ? (pct >= 80 ? 'warn' : '') : (pct >= 80 ? 'danger' : pct >= 56 ? 'warn' : '')}`;
+  document.getElementById('humanCardCount').textContent = mercyOff ? `${me.hand.length} lá` : `${me.hand.length}/${mercyMax}`;
   document.getElementById('humanNameText').textContent = me.name.toUpperCase();
   document.getElementById('humanVipRibbon').textContent = me.vip || 'YOU';
   const avEl = document.getElementById('humanAvatarSprite');
@@ -1171,19 +1175,61 @@ function renderHumanProfile(me, isMyTurn, st) {
   document.getElementById('humanStatusTags').innerHTML = tags.join('');
 }
 
+let playableJumpCursor = 0;
+
+function updateHandScrollUI() {
+  const shell = document.getElementById('playerHandShell');
+  const viewport = document.getElementById('playerHandViewport');
+  const btnL = document.getElementById('btnHandScrollLeft');
+  const btnR = document.getElementById('btnHandScrollRight');
+  if (!shell || !viewport || !btnL || !btnR) return;
+
+  const maxScroll = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
+  const overflowing = maxScroll > 8;
+  shell.classList.toggle('is-overflowing', overflowing);
+  btnL.classList.toggle('hidden', !overflowing);
+  btnR.classList.toggle('hidden', !overflowing);
+
+  if (overflowing) {
+    btnL.classList.toggle('at-edge', viewport.scrollLeft <= 4);
+    btnR.classList.toggle('at-edge', viewport.scrollLeft >= maxScroll - 4);
+  }
+}
+
 function renderHumanHand(me, isMyTurn, st) {
+  const dock = document.getElementById('playerDock');
+  const viewport = document.getElementById('playerHandViewport');
   const handEl = document.getElementById('playerHand');
-  handEl.innerHTML = '';
+  const prevScrollLeft = viewport ? viewport.scrollLeft : 0;
 
   const total = me.hand.length;
-  const overlapPx = total <= 7 ? -20 : total <= 12 ? -34 : total <= 18 ? -46 : -56;
-  const maxAngle = Math.min(20, total * 1.9);
+  const isLarge = total >= 18;
+  if (dock) dock.classList.toggle('is-large-hand', isLarge);
+
+  // Compute exact dynamic spacing so up to ~30 cards fit cleanly with zero overflow,
+  // and 35-150+ cards turn into a flat, crisp, left-to-right scrollable rail!
+  const cardW = isLarge
+    ? Math.max(72, Math.min(94, window.innerWidth * 0.064))
+    : Math.max(86, Math.min(122, window.innerWidth * 0.082));
+  const availW = Math.max(240, (viewport?.clientWidth || (window.innerWidth - 280)) - 96);
+  const maxStep = Math.round(cardW * 0.78);
+  const minStep = Math.max(26, Math.round(cardW * 0.34));
+  const idealStep = total > 1 ? Math.floor((availW - cardW) / (total - 1)) : maxStep;
+  const stepPx = Math.max(minStep, Math.min(maxStep, idealStep));
+  const overlapPx = Math.round(stepPx - cardW);
+  const willOverflow = total > 1 && (cardW + (total - 1) * stepPx) > availW;
+  const useArc = !willOverflow && total <= 20;
+  const maxAngle = useArc ? Math.min(18, total * 1.6) : 0;
+
+  handEl.innerHTML = '';
+  let playableCount = 0;
 
   me.hand.forEach((card, i) => {
     const playable = isMyTurn && canViewerPlayCard(card, st);
+    if (playable) playableCount++;
     const ratio = total > 1 ? (i / (total - 1)) * 2 - 1 : 0;
-    const rot = (ratio * maxAngle).toFixed(1);
-    const arcY = Math.round(ratio * ratio * Math.min(22, total * 1.5));
+    const rot = useArc ? (ratio * maxAngle).toFixed(1) : '0';
+    const arcY = useArc ? Math.round(ratio * ratio * Math.min(18, total * 1.2)) : 0;
 
     const el = document.createElement('div');
     el.className = `hand-card ${isMyTurn ? (playable ? 'playable' : 'unplayable') : ''}`;
@@ -1218,6 +1264,23 @@ function renderHumanHand(me, isMyTurn, st) {
     });
 
     handEl.appendChild(el);
+  });
+
+  // Show quick "Đánh được (N)" jumper when holding a huge scrollable hand on your turn!
+  const jumpBtn = document.getElementById('btnJumpPlayable');
+  const jumpTxt = document.getElementById('btnJumpPlayableText');
+  if (jumpBtn && jumpTxt) {
+    const showJump = isMyTurn && willOverflow && playableCount > 0;
+    jumpBtn.classList.toggle('hidden', !showJump);
+    if (showJump) jumpTxt.textContent = `Đánh được (${playableCount})`;
+  }
+
+  requestAnimationFrame(() => {
+    if (viewport) {
+      const maxScroll = Math.max(0, viewport.scrollWidth - viewport.clientWidth);
+      viewport.scrollLeft = Math.min(prevScrollLeft, maxScroll);
+    }
+    updateHandScrollUI();
   });
 }
 
@@ -1556,6 +1619,51 @@ function wireGlobalControls() {
     if (isGuestMode) roomClient.relay('player_action', { seatIndex: myViewerSeat, action: 'sort' });
     else engine.sortHumanHand(0);
   });
+
+  // Large-hand scroll arrows, mouse-wheel horizontal scrolling, & jump-to-playable helper
+  const handViewport = document.getElementById('playerHandViewport');
+  const scrollHandBy = (dir) => {
+    if (!handViewport) return;
+    sfx.click();
+    const step = Math.max(220, Math.round(handViewport.clientWidth * 0.65));
+    handViewport.scrollBy({ left: dir * step, behavior: 'smooth' });
+  };
+  document.getElementById('btnHandScrollLeft')?.addEventListener('click', () => scrollHandBy(-1));
+  document.getElementById('btnHandScrollRight')?.addEventListener('click', () => scrollHandBy(1));
+  handViewport?.addEventListener('scroll', updateHandScrollUI, { passive: true });
+  handViewport?.addEventListener('wheel', (e) => {
+    if (handViewport.scrollWidth <= handViewport.clientWidth + 8) return;
+    if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+      e.preventDefault();
+      handViewport.scrollBy({ left: e.deltaY * 1.4, behavior: 'auto' });
+    }
+  }, { passive: false });
+
+  document.getElementById('btnJumpPlayable')?.addEventListener('click', () => {
+    const cards = Array.from(document.querySelectorAll('#playerHand .hand-card.playable'));
+    if (!cards.length) return;
+    sfx.click();
+    cards.forEach((c) => c.classList.remove('is-focused'));
+    const target = cards[playableJumpCursor % cards.length];
+    playableJumpCursor = (playableJumpCursor + 1) % cards.length;
+    target.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    target.classList.add('is-focused');
+    setTimeout(() => target.classList.remove('is-focused'), 1400);
+  });
+
+  let handResizeTimer = null;
+  window.addEventListener('resize', () => {
+    clearTimeout(handResizeTimer);
+    handResizeTimer = setTimeout(() => {
+      const st = getActiveState();
+      if (st && st.active && st.players.length) {
+        const me = st.players[myViewerSeat] || st.players[0];
+        const isMyTurn = st.active && !st.busy && st.currentPlayerIndex === me.index;
+        renderHumanHand(me, isMyTurn, st);
+      }
+    }, 120);
+  });
+
   document.getElementById('btnUnoShout').addEventListener('click', () => {
     if (isGuestMode) roomClient.relay('player_action', { seatIndex: myViewerSeat, action: 'uno' });
     else engine.humanCallUno(0);

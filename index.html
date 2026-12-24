@@ -307,6 +307,10 @@
           <button id="btnTakePenalty" type="button" class="arcade-btn btn-danger hidden">
             <span class="btn-text" id="btnTakePenaltyText">NHẬN +4 LÁ</span>
           </button>
+          <button id="btnJumpPlayable" type="button" class="mini-pill-btn btn-playable-jump hidden" title="Cuộn tới lá bài đánh được">
+            <span class="icon-slot" data-icon="bolt"></span>
+            <span id="btnJumpPlayableText">Đánh được</span>
+          </button>
           <button id="btnSortHand" type="button" class="mini-pill-btn" title="Sắp xếp bài theo màu">
             <span class="icon-slot" data-icon="sort"></span>
             <span>Sắp xếp</span>
@@ -314,8 +318,12 @@
         </div>
       </div>
 
-      <div class="player-hand-viewport">
-        <div id="playerHand" class="player-hand" role="list" aria-label="Bài trên tay bạn"></div>
+      <div id="playerHandShell" class="player-hand-shell">
+        <button id="btnHandScrollLeft" type="button" class="hand-scroll-btn scroll-left hidden" aria-label="Cuộn bài sang trái">‹</button>
+        <div id="playerHandViewport" class="player-hand-viewport">
+          <div id="playerHand" class="player-hand" role="list" aria-label="Bài trên tay bạn"></div>
+        </div>
+        <button id="btnHandScrollRight" type="button" class="hand-scroll-btn scroll-right hidden" aria-label="Cuộn bài sang phải">›</button>
       </div>
     </footer>
 
