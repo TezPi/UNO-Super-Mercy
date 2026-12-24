@@ -6,34 +6,32 @@
   <title>UNO!™ Show 'Em No Mercy Plus — Official Arena</title>
   <meta name="description" content="Chơi UNO Show 'Em No Mercy Plus chuẩn giao diện UNO! Mobile với 238 lá bài phép, cộng dồn không giới hạn, luật loại 25 lá và hiệu ứng motion cực đỉnh." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23c80b18'/%3E%3Cellipse cx='32' cy='32' rx='26' ry='18' transform='rotate(-22 32 32)' fill='%23e52521' stroke='%23fff' stroke-width='4'/%3E%3Ctext x='32' y='40' text-anchor='middle' font-family='Arial Black,sans-serif' font-size='20' font-weight='900' fill='%23ffe124' stroke='%23111' stroke-width='1.5'%3EUNO%3C/text%3E%3C/svg%3E" />
+  <link rel="preload" as="image" href="assets/ui/lobby_backdrop.webp" />
+  <link rel="preload" as="image" href="assets/ui/arena_fiery.webp" />
+  <link rel="preload" as="image" href="assets/ui/arena_emerald.webp" />
+  <link rel="preload" as="image" href="assets/ui/arena_alpine.webp" />
+  <link rel="preload" as="image" href="assets/ui/arena_obsidian.webp" />
+  <link rel="preload" as="image" href="assets/avatars/avatars_sheet.webp" />
   <link rel="preload" as="image" href="assets/atlas_0.webp" />
   <link rel="preload" as="image" href="assets/atlas_1.webp" />
   <link rel="preload" as="image" href="assets/atlas_2.webp" />
   <link rel="preload" as="image" href="assets/atlas_3.webp" />
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@500;600;700;800;900&family=Fredoka:wght@600;700&family=Titan+One&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/fonts.css" />
   <link rel="stylesheet" href="css/styles.css" />
   <link rel="stylesheet" href="css/vfx.css" />
 </head>
 <body data-arena="fiery">
 
   <!-- =========================================================
-       LOBBY SCREEN — Exact UNO!™ Mobile Mode-Select UI (Video Frame 5-6)
+       LOBBY SCREEN — Studio-Crafted UNO!™ Mobile Game Lounge
        ========================================================= -->
   <section id="lobbyScreen" class="lobby-screen active" aria-label="Sảnh chờ UNO No Mercy Plus">
-    <div class="lobby-bg-decor" aria-hidden="true">
-      <div class="lobby-sunburst"></div>
-      <div class="floating-card fc-1" id="fc1"></div>
-      <div class="floating-card fc-2" id="fc2"></div>
-      <div class="floating-card fc-3" id="fc3"></div>
-      <div class="floating-card fc-4" id="fc4"></div>
-    </div>
+    <div class="lobby-bg-scene" aria-hidden="true"></div>
 
-    <!-- UNO! Mobile Top Blue Header Bar (Coins / Trophies / Ranks / Help) -->
+    <!-- Top Game Header Bar -->
     <header class="lobby-topbar">
       <div class="lobby-brand-mini">
-        <span class="mini-uno-badge">UNO!</span>
+        <div class="uno-logo-emblem" aria-hidden="true"><span>UNO!</span></div>
         <div class="mini-title-group">
           <h1 class="lobby-title-main">NO MERCY PLUS</h1>
           <span class="lobby-title-sub">238 LÁ PHÉP • SHOW 'EM NO MERCY</span>
@@ -42,62 +40,75 @@
 
       <div class="lobby-currencies">
         <div class="currency-pill" title="Xu chiến thắng của bạn">
-          <span class="coin-icon">🪙</span>
+          <span class="icon-slot" data-icon="coin"></span>
           <strong id="lobbyCoins">2,500</strong>
         </div>
         <div class="currency-pill trophy-pill" title="Cúp vô địch">
-          <span class="coin-icon">🏆</span>
+          <span class="icon-slot" data-icon="trophy"></span>
           <strong id="lobbyTrophies">0</strong>
         </div>
         <button id="btnOpenRanks" type="button" class="top-chip-btn" title="Bảng xếp hạng">
-          <span>🏅 RANKS</span>
+          <span class="icon-slot" data-icon="crown"></span>
+          <span>XẾP HẠNG</span>
         </button>
-        <button id="btnOpenCodexLobby" type="button" class="green-help-btn" title="Thư viện 238 lá & Luật chơi">?</button>
+        <button id="btnOpenCodexLobby" type="button" class="green-help-btn" title="Luật chơi & Thư viện 238 lá">?</button>
       </div>
     </header>
 
-    <!-- Main Cerulean-Blue UNO! Mobile Mode Cards Stage -->
+    <!-- Main Center Stage -->
     <main class="lobby-stage">
-      <!-- Segmented Quick Rule Tabs (Player count + Arena) -->
+      <!-- Top Control Strip: Player Count + Real Painted Arena Thumbnails -->
       <div class="lobby-top-controls">
         <div class="blue-seg-group" id="playerCountSeg">
-          <button type="button" class="blue-seg-btn" data-val="2">👤 2 Người</button>
-          <button type="button" class="blue-seg-btn" data-val="3">👥 3 Người</button>
-          <button type="button" class="blue-seg-btn active" data-val="4">👥 4 Người</button>
+          <button type="button" class="blue-seg-btn" data-val="2"><span class="icon-slot" data-icon="user"></span><span>2 Người</span></button>
+          <button type="button" class="blue-seg-btn" data-val="3"><span class="icon-slot" data-icon="users"></span><span>3 Người</span></button>
+          <button type="button" class="blue-seg-btn active" data-val="4"><span class="icon-slot" data-icon="users"></span><span>4 Người</span></button>
         </div>
 
-        <div class="arena-swatches" id="arenaSwatches">
-          <button type="button" class="swatch active" data-arena="fiery"><span class="swatch-dot sw-fiery"></span>Classic</button>
-          <button type="button" class="swatch" data-arena="emerald"><span class="swatch-dot sw-emerald"></span>Friend Up</button>
-          <button type="button" class="swatch" data-arena="alpine"><span class="swatch-dot sw-alpine"></span>Alpine</button>
-          <button type="button" class="swatch" data-arena="obsidian"><span class="swatch-dot sw-obsidian"></span>No Mercy</button>
+        <div class="arena-picker" id="arenaSwatches" aria-label="Chọn bàn đấu">
+          <button type="button" class="arena-thumb active" data-arena="fiery">
+            <img src="assets/ui/arena_fiery.webp" alt="Bàn Classic" />
+            <span>Classic</span>
+          </button>
+          <button type="button" class="arena-thumb" data-arena="emerald">
+            <img src="assets/ui/arena_emerald.webp" alt="Bàn Friend Up" />
+            <span>Friend Up</span>
+          </button>
+          <button type="button" class="arena-thumb" data-arena="alpine">
+            <img src="assets/ui/arena_alpine.webp" alt="Bàn Alpine" />
+            <span>Alpine</span>
+          </button>
+          <button type="button" class="arena-thumb" data-arena="obsidian">
+            <img src="assets/ui/arena_obsidian.webp" alt="Bàn No Mercy" />
+            <span>No Mercy</span>
+          </button>
         </div>
       </div>
 
-      <!-- Horizontal UNO! Mobile Card-Style Mode Selector (Frame 5 & 6) -->
+      <!-- Horizontal UNO! Mobile Game Mode Cards -->
       <div id="deckModeList" class="mode-cards-row" role="radiogroup" aria-label="Chọn chế độ chơi"></div>
 
-      <!-- Compact Options Bar + Giant Glossy Yellow Quick Start Button -->
+      <!-- Sculpted Game Command Bar -->
       <div class="lobby-bottom-bar">
         <div class="lobby-rules-strip">
           <div class="mini-rule-group">
-            <span class="mini-rule-label">Mặt lưng:</span>
+            <span class="mini-rule-label">Mặt lưng</span>
             <div class="seg-control" id="cardBackSeg">
               <button type="button" class="seg-btn active" data-val="Card_Back_Rainbow">Rainbow</button>
-              <button type="button" class="seg-btn" data-val="Card_Back_Red">Red</button>
+              <button type="button" class="seg-btn" data-val="Card_Back_Red">Classic</button>
             </div>
           </div>
 
           <div class="mini-rule-group">
-            <span class="mini-rule-label">Rút bài:</span>
+            <span class="mini-rule-label">Luật rút</span>
             <div class="seg-control" id="drawRuleSeg">
               <button type="button" class="seg-btn active" data-val="until_playable">Rút tới khi đánh</button>
-              <button type="button" class="seg-btn" data-val="single">1 lá</button>
+              <button type="button" class="seg-btn" data-val="single">Rút 1 lá</button>
             </div>
           </div>
 
           <div class="mini-rule-group">
-            <span class="mini-rule-label">Mercy KO:</span>
+            <span class="mini-rule-label">Mercy KO</span>
             <div class="seg-control" id="mercyLimitSeg">
               <button type="button" class="seg-btn active" data-val="25">25 Lá</button>
               <button type="button" class="seg-btn" data-val="35">35 Lá</button>
@@ -107,12 +118,18 @@
         </div>
 
         <div class="lobby-cta-group">
-          <button id="btnCodexCardsLobby" type="button" class="arcade-btn btn-cyan small">
-            <span class="btn-text">📚 238 LÁ & TEST PHÉP</span>
+          <button id="btnOpenCreativeRoom" type="button" class="arcade-btn btn-emerald">
+            <span class="icon-slot" data-icon="room"></span>
+            <span class="btn-text">PHÒNG SÁNG TẠO</span>
+          </button>
+          <button id="btnCodexCardsLobby" type="button" class="arcade-btn btn-cyan">
+            <span class="icon-slot" data-icon="cards"></span>
+            <span class="btn-text">238 LÁ &amp; PHÉP</span>
           </button>
           <button id="btnStartGame" type="button" class="arcade-btn btn-play-now">
             <span class="btn-shine"></span>
-            <span class="btn-text">BẮT ĐẦU NGAY!</span>
+            <span class="icon-slot" data-icon="play"></span>
+            <span class="btn-text">CHƠI NGAY!</span>
           </button>
         </div>
       </div>
@@ -120,30 +137,32 @@
   </section>
 
   <!-- =========================================================
-       MAIN GAME ARENA SCREEN — Exact UNO!™ Mobile Table (Frame 3, 4, 7)
+       MAIN GAME ARENA SCREEN — Painted 3D Tabletops & Map Weather
        ========================================================= -->
   <section id="gameScreen" class="game-screen" aria-label="Bàn đấu UNO No Mercy Plus">
-    <!-- Neon Edge Pulse Border (flashes on UNO! / Big Spell like Frame 4) -->
     <div id="arenaEdgeGlow" class="arena-edge-glow" aria-hidden="true"></div>
 
-    <!-- Ambient Table Backdrop + 3D Floor Spotlight -->
+    <!-- Painted Studio Tabletop Surface -->
     <div class="arena-table" id="arenaTable">
       <div class="table-surface-full">
-        <div class="table-pattern"></div>
         <div class="table-spotlight" id="tableSpotlight"></div>
         <div class="table-watermark" aria-hidden="true">UNO!</div>
       </div>
     </div>
 
-    <!-- Top HUD Bar (exact Frame 3 & 7 positioning: Timer top-left, Deck/Sound/Settings top-right) -->
+    <!-- 60fps Per-Map Living Ambient Weather Canvas (Snowstorm, Embers, Petals, Lava Ash) -->
+    <canvas id="ambientCanvas" class="ambient-canvas" aria-hidden="true"></canvas>
+
+    <!-- Top HUD Bar -->
     <header class="top-hud">
       <div class="hud-left">
         <div class="uno-timer-badge" title="Thời gian trận đấu">
-          <span class="timer-clock-disc">⏱</span>
+          <span class="icon-slot" data-icon="clock"></span>
           <span id="matchTimer">00:00</span>
         </div>
-        <div class="hud-pill mercy-pill" id="mercyRulePill" title="Luật No Mercy: Đủ 25 lá bị loại ngay">
-          <span>💀 KO:</span>
+        <div class="hud-pill mercy-pill" id="mercyRulePill" title="Luật No Mercy: Đủ giới hạn lá bị loại ngay">
+          <span class="icon-slot" data-icon="skull"></span>
+          <span>KO:</span>
           <strong id="mercyLimitBadge">25</strong>
         </div>
         <div class="hud-pill rule-badge hidden" id="activeRulePill"></div>
@@ -163,8 +182,8 @@
           <svg id="soundIconOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
           <svg id="soundIconOff" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
         </button>
-        <button id="btnThemeCycle" type="button" class="gold-hud-icon" title="Đổi chủ đề bàn đấu">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><circle cx="12" cy="12" r="3.5"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <button id="btnThemeCycle" type="button" class="gold-hud-icon" title="Đổi bàn đấu & Thời tiết Map">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="12" cy="12" r="3.5"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
         <button id="btnBackLobby" type="button" class="gold-hud-icon btn-exit" title="Về sảnh chính">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
@@ -172,15 +191,14 @@
       </div>
     </header>
 
-    <!-- Opponents Layer (Exact Frame 3 & 7 Positions) -->
+    <!-- Opponents Layer -->
     <div id="seatTop" class="opponent-seat seat-top" data-seat="top"></div>
     <div id="seatLeft" class="opponent-seat seat-left" data-seat="left"></div>
     <div id="seatRight" class="opponent-seat seat-right" data-seat="right"></div>
 
-    <!-- Draw Pile Positioned Upper-Left Quadrant (Exact Frame 3 & 7 UNO! Mobile layout!) -->
+    <!-- Upper-Left Draw Pile + Golden Diamond Cue -->
     <div class="draw-pile-anchor">
       <button id="drawPileBtn" type="button" class="draw-pile-btn" aria-label="Rút bài">
-        <!-- Bouncing Golden Diamond Pointer (exact Frame 3 signature!) -->
         <div id="drawDiamondCue" class="draw-diamond-cue hidden" aria-hidden="true"></div>
         <div class="deck-thickness"></div>
         <div class="deck-card-top">
@@ -191,7 +209,7 @@
       </button>
     </div>
 
-    <!-- Center Arena: Glowing Orbital Direction Ring + Center Discard Pile -->
+    <!-- Center Arena: Glowing Orbital Direction Ring + Discard Pile -->
     <div class="center-arena" id="centerArena">
       <div class="orbital-ring cw" id="orbitalRing">
         <svg viewBox="0 0 340 340" class="orbital-svg" aria-hidden="true">
@@ -215,11 +233,11 @@
           <polygon points="42,212 75,227 48,250" fill="var(--orb-color-2, #ffeb3b)" filter="url(#orbGlow)" />
         </svg>
         <div id="colorLockOverlay" class="color-lock-overlay hidden" title="Màu đang bị khóa!">
-          <span>🔒 LOCKED</span>
+          <span class="icon-slot" data-icon="lock"></span>
+          <span>KHÓA MÀU</span>
         </div>
       </div>
 
-      <!-- Center Discard Pile -->
       <div class="discard-pile-wrapper">
         <div id="discardPile" class="discard-pile"></div>
         <div id="activeColorBadge" class="active-color-badge" title="Màu hiện tại">
@@ -228,7 +246,7 @@
           <span id="activeColorLabel" class="color-label">ĐỎ</span>
         </div>
         <div id="stackPenaltyBadge" class="stack-penalty-badge hidden">
-          <span>🔥</span>
+          <span class="icon-slot" data-icon="flame"></span>
           <span id="stackPenaltyText">+4</span>
         </div>
       </div>
@@ -236,35 +254,34 @@
 
     <!-- Target Selection Banner -->
     <div id="targetPromptBanner" class="target-prompt-banner hidden">
-      <span>🎯</span>
+      <span class="icon-slot" data-icon="target"></span>
       <span id="targetPromptText">Chọn một đối thủ trên bàn!</span>
     </div>
 
-    <!-- Left Quick Emote Drawer Tab (exact Frame 3 & 7 golden ">" pill!) -->
+    <!-- Left Quick Chat Stickers Drawer -->
     <div class="left-emote-dock">
-      <button id="btnEmoteToggle" type="button" class="gold-drawer-tab" title="Gửi biểu cảm nhanh">›</button>
+      <button id="btnEmoteToggle" type="button" class="gold-drawer-tab" title="Gửi lời thoại nhanh">›</button>
       <div id="emotePickerPop" class="emote-picker-pop hidden">
-        <button type="button" class="emote-btn" data-emote="😎">😎</button>
-        <button type="button" class="emote-btn" data-emote="😂">😂</button>
-        <button type="button" class="emote-btn" data-emote="😱">😱</button>
-        <button type="button" class="emote-btn" data-emote="🔥">🔥</button>
-        <button type="button" class="emote-btn" data-emote="💀">💀</button>
-        <button type="button" class="emote-btn" data-emote="👏">👏</button>
+        <button type="button" class="emote-btn" data-emote="Hay quá!">Hay quá!</button>
+        <button type="button" class="emote-btn" data-emote="Đỡ đi!">Đỡ đi!</button>
+        <button type="button" class="emote-btn" data-emote="Ái chà!">Ái chà!</button>
+        <button type="button" class="emote-btn" data-emote="GG!">GG!</button>
+        <button type="button" class="emote-btn" data-emote="No Mercy!">No Mercy!</button>
       </div>
     </div>
 
-    <!-- Bottom-Left Human Portrait Frame (exact Frame 3 & 7 UNO! Mobile style!) -->
+    <!-- Bottom-Left Human Portrait Frame -->
     <div class="human-corner-profile" id="humanProfile">
       <div class="human-avatar-wrap">
         <div class="uno-avatar-frame human-frame" id="humanAvatarRing">
-          <div class="avatar-svg" id="humanAvatarSvg"></div>
-          <span class="vip-ribbon">YOU</span>
+          <div id="humanAvatarSprite" class="avatar-sprite av-you" role="img" aria-label="Bạn"></div>
+          <span id="humanVipRibbon" class="vip-ribbon">YOU</span>
         </div>
-        <div id="humanEmoteBubble" class="emote-float-bubble hidden">😎</div>
+        <div id="humanEmoteBubble" class="emote-float-bubble hidden">Hay quá!</div>
       </div>
       <div class="human-corner-info">
         <div class="human-name-pill">
-          <span>BẠN</span>
+          <span id="humanNameText">BẠN</span>
           <span id="humanStatusTags" class="status-tags"></span>
         </div>
         <div class="mercy-bar-wrap">
@@ -278,7 +295,6 @@
 
     <!-- Human Player Bottom Hand Dock -->
     <footer class="player-dock" id="playerDock">
-      <!-- Floating Card Tooltip & Action Buttons right above Hand -->
       <div class="hand-toolbar">
         <div id="cardTooltip" class="card-tooltip hidden">
           <strong id="tooltipName">Wild Draw 10</strong>
@@ -289,26 +305,27 @@
             <span class="btn-text" id="btnTakePenaltyText">NHẬN +4 LÁ</span>
           </button>
           <button id="btnSortHand" type="button" class="mini-pill-btn" title="Sắp xếp bài theo màu">
-            ⇅ Sắp xếp
+            <span class="icon-slot" data-icon="sort"></span>
+            <span>Sắp xếp</span>
           </button>
         </div>
       </div>
 
-      <!-- Curved Interactive Card Fan -->
       <div class="player-hand-viewport">
         <div id="playerHand" class="player-hand" role="list" aria-label="Bài trên tay bạn"></div>
       </div>
     </footer>
 
-    <!-- Signature UNO! Mobile Bottom-Right Sphere Button + Green ? Help Button (Exact Frame 3 & 7) -->
+    <!-- Bottom-Right UNO! Enamel Arcade Sphere & Green Help Button -->
     <button id="btnUnoShout" type="button" class="uno-shout-btn" aria-label="Hô UNO!">
-      <span class="uno-btn-text">UNO</span>
+      <span class="uno-btn-text">UNO!</span>
     </button>
     <button id="btnQuickHelp" type="button" class="green-help-btn corner-help" title="Luật chơi & Thư viện 238 lá">?</button>
 
     <!-- Catch Opponent UNO! Button -->
     <button id="btnCatchUno" type="button" class="catch-uno-btn hidden">
-      <span>⚡ BẮT LỖI UNO! (+2)</span>
+      <span class="icon-slot" data-icon="bolt"></span>
+      <span>BẮT LỖI UNO! (+2)</span>
     </button>
   </section>
 
@@ -363,12 +380,12 @@
     </div>
   </div>
 
-  <!-- Leaderboard Modal (Inspired by Video Frame 11-12) -->
+  <!-- Leaderboard Modal -->
   <div id="ranksModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-box ranks-modal">
       <div class="codex-header">
         <div>
-          <h3 class="modal-title">🏅 BẢNG XẾP HẠNG UNO! NO MERCY</h3>
+          <h3 class="modal-title">BẢNG XẾP HẠNG UNO! NO MERCY</h3>
           <p class="modal-sub">Thắng trận để nhận xu thưởng và leo hạng Top 1!</p>
         </div>
         <button id="btnCloseRanks" type="button" class="close-modal-btn" aria-label="Đóng">✕</button>
@@ -418,14 +435,158 @@
     </div>
   </div>
 
-  <!-- Victory / Game Over Modal — Exact UNO! Mobile WIN / BIG WIN / SUPER WIN Ribbon (Frames 8-10) -->
+  <!-- CREATIVE ROOM MODAL ("YOUR ROOM / YOUR RULES" — Invite Friends + Custom House Rules) -->
+  <div id="creativeRoomModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="creativeRoomTitle">
+    <div class="modal-box creative-room-modal">
+      <div class="codex-header">
+        <div>
+          <h3 id="creativeRoomTitle" class="modal-title">PHÒNG SÁNG TẠO • MỜI BẠN BÈ</h3>
+          <p id="creativeRoomStatus" class="modal-sub">Tùy chỉnh luật sáng tạo, chọn bản đồ &amp; gửi mã mời bạn bè vào chơi cùng!</p>
+        </div>
+        <button id="btnCloseCreativeRoom" type="button" class="close-modal-btn" aria-label="Rời phòng">✕</button>
+      </div>
+
+      <!-- Room Code, Copy Invite Link & Quick Join Bar -->
+      <div class="room-invite-bar">
+        <div class="room-code-group">
+          <span class="room-code-label">MÃ PHÒNG:</span>
+          <strong id="roomCodeDisplay" class="room-code-value">------</strong>
+          <button id="btnCopyInviteLink" type="button" class="mini-gold-btn">
+            <span class="icon-slot" data-icon="copy"></span>
+            <span id="copyInviteLabel">SAO CHÉP LINK MỜI</span>
+          </button>
+        </div>
+
+        <div class="room-join-group">
+          <input id="joinRoomCodeInput" type="text" class="room-input" maxlength="10" placeholder="Nhập mã phòng bạn bè..." />
+          <button id="btnJoinRoomByCode" type="button" class="mini-cyan-btn">VÀO PHÒNG</button>
+        </div>
+      </div>
+
+      <!-- Two-Column Creative Room Workspace -->
+      <div class="creative-room-grid">
+        <!-- Column 1: 4 Live Player Seats + Player Identity + Live Room Chat -->
+        <div class="cr-col-left">
+          <div class="cr-profile-bar">
+            <span class="cr-small-label">Tên của bạn:</span>
+            <input id="crPlayerNameInput" type="text" class="room-input name-input" maxlength="16" value="Chủ Phòng" />
+            <div class="cr-avatar-picks" id="crAvatarPicks" title="Chọn nhân vật 3D">
+              <button type="button" class="cr-av-btn active" data-av="you"><span class="avatar-sprite av-you"></span></button>
+              <button type="button" class="cr-av-btn" data-av="xiana"><span class="avatar-sprite av-xiana"></span></button>
+              <button type="button" class="cr-av-btn" data-av="hau"><span class="avatar-sprite av-hau"></span></button>
+              <button type="button" class="cr-av-btn" data-av="risa"><span class="avatar-sprite av-risa"></span></button>
+            </div>
+          </div>
+
+          <div id="creativeSeatsGrid" class="cr-seats-grid"></div>
+
+          <div class="cr-chat-box">
+            <div id="crChatMessages" class="cr-chat-messages"></div>
+            <form id="crChatForm" class="cr-chat-form">
+              <input id="crChatInput" type="text" class="room-input chat-input" maxlength="120" placeholder="Nhắn tin với bạn bè trong phòng..." autocomplete="off" />
+              <button type="submit" class="mini-gold-btn">GỬI</button>
+            </form>
+          </div>
+        </div>
+
+        <!-- Column 2: Creative House Rules & Map Selector -->
+        <div class="cr-col-right" id="crRulesPanel">
+          <h4 class="cr-section-title">TÙY CHỈNH BẢN ĐỒ &amp; LUẬT SÁNG TẠO</h4>
+
+          <div class="cr-rule-block">
+            <span class="cr-rule-label">Bản đồ &amp; Thời tiết</span>
+            <div class="cr-map-grid" id="crMapPicker">
+              <button type="button" class="arena-thumb small active" data-arena="fiery"><img src="assets/ui/arena_fiery.webp" alt="Classic" /><span>Hỏa Diễm</span></button>
+              <button type="button" class="arena-thumb small" data-arena="emerald"><img src="assets/ui/arena_emerald.webp" alt="Emerald" /><span>Thảo Nguyên</span></button>
+              <button type="button" class="arena-thumb small" data-arena="alpine"><img src="assets/ui/arena_alpine.webp" alt="Alpine" /><span>Băng Đảo</span></button>
+              <button type="button" class="arena-thumb small" data-arena="obsidian"><img src="assets/ui/arena_obsidian.webp" alt="Obsidian" /><span>Nham Thạch</span></button>
+            </div>
+          </div>
+
+          <div class="cr-rule-row">
+            <span class="cr-rule-label">Bộ bài</span>
+            <div class="seg-control" id="crDeckModeSeg">
+              <button type="button" class="seg-btn active" data-val="no_mercy_plus">Full 238</button>
+              <button type="button" class="seg-btn" data-val="wild_madness">Spell</button>
+              <button type="button" class="seg-btn" data-val="scifi_neon">Sci-Fi</button>
+              <button type="button" class="seg-btn" data-val="no_mercy_classic">Classic</button>
+            </div>
+          </div>
+
+          <div class="cr-rule-row">
+            <span class="cr-rule-label">Bài khởi đầu</span>
+            <div class="seg-control" id="crStartCardsSeg">
+              <button type="button" class="seg-btn" data-val="5">5 Lá</button>
+              <button type="button" class="seg-btn active" data-val="7">7 Lá</button>
+              <button type="button" class="seg-btn" data-val="10">10 Lá</button>
+            </div>
+          </div>
+
+          <div class="cr-rule-row">
+            <span class="cr-rule-label">Mercy KO</span>
+            <div class="seg-control" id="crMercySeg">
+              <button type="button" class="seg-btn" data-val="15">15</button>
+              <button type="button" class="seg-btn" data-val="20">20</button>
+              <button type="button" class="seg-btn active" data-val="25">25</button>
+              <button type="button" class="seg-btn" data-val="35">35</button>
+              <button type="button" class="seg-btn" data-val="999">Tắt</button>
+            </div>
+          </div>
+
+          <div class="cr-rule-row">
+            <span class="cr-rule-label">Cộng dồn (+)</span>
+            <div class="seg-control" id="crStackSeg">
+              <button type="button" class="seg-btn active" data-val="standard">Chuẩn (&ge;)</button>
+              <button type="button" class="seg-btn" data-val="any">Tự do</button>
+              <button type="button" class="seg-btn" data-val="off">Tắt</button>
+            </div>
+          </div>
+
+          <div class="cr-rule-row">
+            <span class="cr-rule-label">Số 0 &amp; Số 7</span>
+            <div class="seg-control" id="crZeroSevenSeg">
+              <button type="button" class="seg-btn active" data-val="true">Bật</button>
+              <button type="button" class="seg-btn" data-val="false">Tắt</button>
+            </div>
+          </div>
+
+          <div class="cr-rule-row">
+            <span class="cr-rule-label">Sát thương Phép</span>
+            <div class="seg-control" id="crSpellMultSeg">
+              <button type="button" class="seg-btn active" data-val="1">x1 Chuẩn</button>
+              <button type="button" class="seg-btn" data-val="2">x2 Điên Loạn</button>
+            </div>
+          </div>
+
+          <div class="cr-rule-row">
+            <span class="cr-rule-label">Luật rút bài</span>
+            <div class="seg-control" id="crDrawRuleSeg">
+              <button type="button" class="seg-btn active" data-val="until_playable">Tới khi đánh</button>
+              <button type="button" class="seg-btn" data-val="single">Rút 1 lá</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cr-footer">
+        <span id="crHostHint" class="cr-host-hint">Mẹo: Mời bạn bè cùng mạng Wi-Fi mở Link mời để vào bàn!</span>
+        <button id="btnStartCreativeMatch" type="button" class="arcade-btn btn-play-now">
+          <span class="btn-shine"></span>
+          <span class="icon-slot" data-icon="play"></span>
+          <span class="btn-text">BẮT ĐẦU TRẬN ĐẤU!</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Victory / Game Over Modal -->
   <div id="gameOverModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-box gameover-modal">
       <div class="win-banner-wrap" id="winBannerWrap">
         <div class="win-stars">★ ★ ★</div>
         <h2 id="gameOverTitle" class="win-ribbon-title">SUPER WIN</h2>
         <div class="win-ribbon-bar" id="winRibbonBar">
-          <span>🪙</span>
+          <span class="icon-slot" data-icon="coin"></span>
           <strong id="winCoinReward">+880</strong>
         </div>
       </div>

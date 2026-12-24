@@ -1,30 +1,27 @@
 # UNO!™ Show 'Em No Mercy Plus
 
-Phiên bản web game **UNO Show 'Em No Mercy Plus** thiết kế theo phong cách chính thức của **UNO!™ Mobile (`letsplayuno.com`)**, tích hợp trọn bộ **238 lá bài chơi được + 2 mặt lưng bài** từ bộ **UNO No Mercy Plus** cùng hệ thống hiệu ứng motion VFX cho toàn bộ lá bài phép.
+Phiên bản web game **UNO Show 'Em No Mercy Plus** thiết kế theo phong cách **UNO!™ Mobile (`letsplayuno.com`)**, tích hợp trọn bộ **238 lá bài chơi được + 2 mặt lưng bài**, **Phòng Sáng Tạo (Creative Room) mời bạn bè chơi cùng**, **hiệu ứng thời tiết 60fps riêng cho từng bản đồ**, và hệ thống **VFX bài phép hòa quyện theo hệ nguyên tố của từng map**.
 
 ## Tính năng nổi bật
 
-- **Giao diện chuẩn UNO!™ Mobile**:
-  - Sảnh chọn chế độ dạng thẻ bài (`NO MERCY PLUS x20`, `SPELL MADNESS x10`, `SCI-FI NEON x8`, `NO MERCY CLASSIC x2`), hệ thống Xu thưởng (`Coins`), Cúp vô địch và Bảng xếp hạng (`RANKS`).
-  - 4 chủ đề bàn đấu: **Classic** (đỏ cam rực lửa), **Friend Up** (xanh tiệc tùng), **Alpine** (băng giá), và **No Mercy** (hắc ám).
-  - Bố cục bàn đấu chuẩn bản gốc: chồng bài rút góc trên-trái kèm mũi tên kim cương vàng chỉ dẫn, vòng mũi tên đổi chiều phát sáng quanh chồng bỏ giữa bàn, quạt bài cong tương tác, nút hô **UNO** góc phải dưới và thanh biểu cảm nhanh.
-- **Đầy đủ luật UNO Show 'Em No Mercy Plus**:
-  - **Luật No Mercy (25 lá loại ngay)**: Chạm mốc 25 lá bị loại trực tiếp (trừ khi có lá **Miễn Tử No Mercy**).
-  - **Cộng dồn rút bài (Stacking)**: Chồng liên hoàn các lá `+2` đến `+50` có giá trị bằng hoặc lớn hơn, hoặc lật kèo bằng **Khiên Năng Lượng**, **Khiên Tận Thế**, **Gương Phản Đòn**, **Phản Công +4**, **Nhân Đôi Công Kích x2**, **Hồi Sinh -10**.
-  - **Số 0 (Chuyền bài)** & **Số 7 (Đổi bài)**, **Cấm Cả Bàn**, **Xả Hết Màu**, **Vòng Quay Màu (Color Roulette)**, **Khóa Màu (Color Lock)**, **Song Màu Âm Dương (Dual Color)**, **Đóng Băng Lượt**, **Soi Bài / Lật Ngửa Bài**, **Cướp Bài**, **Hỗn Loạn Xáo Bài** và **Sắc Lệnh Tự Chọn**.
-- **Hệ thống Motion & VFX bài phép + Âm thanh tổng hợp**:
-  - Quỹ đạo bay bài parabol, chia bài liên hoàn, khóa tâm ngắm bắn tỉa, tia sét tử thần `+25/+50`, vòm khiên năng lượng, đóng băng tinh thể, xiềng xích khóa màu, mưa xu vàng 3D `WIN / BIG WIN / SUPER WIN` và thư viện **238 lá** có nút **Test Hiệu Ứng** trực tiếp.
+- **Đồ họa Game Studio & Font Tiếng Việt Chuẩn 100%**:
+  - 4 bàn đấu vẽ tay riêng biệt (`Hỏa Diễm`, `Thảo Nguyên`, `Băng Đảo`, `Nham Thạch`), sảnh chờ coastal sky-lounge, 4 chân dung nhân vật 3D (`Bạn`, `Xiana`, `Hậu`, `RiSa`) và bộ icon vector game tùy biến (không dùng emoji hệ thống).
+  - Bộ font tiếng Việt tự lưu cục bộ (`Rowdies`, `Baloo 2`, `Nunito`) nhúng trực tiếp giúp hiển thị dấu tiếng Việt sắc nét tuyệt đối trên Windows/macOS/Linux.
+- **Phòng Sáng Tạo (`PHÒNG SÁNG TẠO`) — Mời Bạn Bè & Tùy Chỉnh Luật**:
+  - Tạo phòng nhận ngay **Mã Phòng 6 ký tự** và **Link Mời 1-click** (tự động nhận diện IP LAN khi chạy `npm run dev` để bạn bè cùng Wi-Fi vào chơi chung thời gian thực qua Server-Sent Events!).
+  - 4 ghế ngồi linh hoạt: chơi 2–4 người thật hoặc kết hợp thêm/xóa **Bot AI**, đổi tên, chọn nhân vật 3D và **Chat trực tiếp trong phòng**.
+  - Tùy chỉnh trọn bộ luật sáng tạo: chọn **Bản đồ**, **Bộ bài**, **Bài khởi đầu (5/7/10 lá)**, **Giới hạn Mercy KO (15/20/25/35/Tắt)**, **Cộng dồn (Chuẩn / Tự do / Tắt)**, **Luật Số 0 & 7**, **Sát thương Phép (x1 / x2 Điên Loạn)** và **Luật rút bài**.
+- **Thời Tiết Bối Cảnh 60fps & VFX Phép Theo Hệ Nguyên Tố Từng Map**:
+  - **Băng Đảo (`Alpine`)**: Gió tuyết đa tầng, dải gió lạnh quét ngang, cực quang Bắc Cực, ánh đèn lồng lập lòe — bài phép tung đòn bằng tinh thể băng, sét băng giá và nứt băng mặt sân.
+  - **Hỏa Diễm (`Classic`)**: Tàn lửa vàng bay lên, luồng đèn sân khấu xoay — bài phép bùng lửa, thiên thạch và vòng xoáy hỏa diễm.
+  - **Thảo Nguyên (`Friend Up`)**: Cánh hoa bay theo gió, tia nắng xiên, đom đóm lập lòe quanh tán cây — bài phép tạo lốc cánh hoa và hào quang thảo nguyên.
+  - **Nham Thạch (`No Mercy`)**: Tro núi lửa lơ lửng, tia lửa magma và xung nhiệt đỏ rực — bài phép giáng sét đỏ đen, vết nứt dung nham và mảnh vỡ hắc diện thạch.
+  - Đầy đủ hiệu ứng tên lửa nguyên tố rượt đuổi mục tiêu, vòng ma pháp xoay, vết nứt mặt sân, vết chém năng lượng, vòm khiên lục giác và nút **Test Hiệu Ứng** cho cả 238 lá.
 
-## Cách chạy cục bộ
+## Cách chạy cục bộ & Mời bạn bè chơi cùng
 
 ```bash
 npm run dev
 ```
 
-Mở trình duyệt tại `http://localhost:5173` (không cần `npm install` vì server chạy trực tiếp bằng Node.js tích hợp sẵn).
-
-Hoặc chạy bằng Python:
-
-```bash
-python3 -m http.server 8080
-```
+Terminal sẽ hiển thị cả link máy bạn (`http://localhost:5173/`) và link mạng LAN (`http://192.168.x.x:5173/`). Vào **PHÒNG SÁNG TẠO** → bấm **SAO CHÉP LINK MỜI** và gửi cho bạn bè cùng mạng để vào bàn đấu ngay lập tức (không cần `npm install`).
