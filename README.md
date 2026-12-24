@@ -18,7 +18,13 @@ Phiên bản web game **UNO Show 'Em No Mercy Plus** thiết kế theo phong cá
 ## Cách chạy cục bộ
 
 ```bash
-python3 -m http.server 8080
+npm run dev
 ```
 
-Sau đó mở `http://localhost:8080` trên trình duyệt.
+Mở trình duyệt tại `http://localhost:5173` (không cần `npm install` vì server chạy trực tiếp bằng Node.js tích hợp sẵn).
+
+Hoặc chạy bằng Python:
+
+```bash
+python3 -m http.server 8080
+```
