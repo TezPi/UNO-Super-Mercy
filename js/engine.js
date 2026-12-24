@@ -101,6 +101,8 @@ export class UnoGameEngine {
     this.winnerIndex = null;
     this.winReason = '';
     this.turnToken = 0;
+    this.matchId = `m_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+    this.stateSeq = 0;
   }
 
   get cardBackImg() {
@@ -121,6 +123,8 @@ export class UnoGameEngine {
 
   exportSnapshot() {
     return {
+      matchId: this.matchId,
+      stateSeq: ++this.stateSeq,
       active: this.active,
       busy: this.busy,
       settings: this.settings,

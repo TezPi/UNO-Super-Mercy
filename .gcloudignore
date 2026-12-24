@@ -1,0 +1,16 @@
+# Exclude git metadata, local secrets, caches, and build maps from Cloud Run source uploads
+.git/
+.gitignore
+.env*
+.venv/
+venv/
+__pycache__/
+*.pyc
+.next/cache/
+node_modules/.cache/
+.cache/
+.turbo/
+coverage/
+*.map
+*.d.ts
+*.tsbuildinfo

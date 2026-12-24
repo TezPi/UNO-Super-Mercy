@@ -133,6 +133,9 @@ let isRoomMatch = false;
 let isGuestMode = false;
 let guestSnapshot = null; // When playing as Guest in a friend's Creative Room
 let myViewerSeat = 0;     // Seat index rendered at the bottom of THIS browser
+let activeGuestMatchId = null;
+let lastGuestStateSeq = 0;
+let guestRecoveryTimer = null;
 const remotePromptWaiters = new Map(); // promptId -> resolve(value)
 let promptSeq = 1;
 
@@ -177,17 +180,62 @@ function getDrawPileCenter() { return getRectCenter(document.getElementById('dra
 // ============================================================================
 // CREATIVE ROOM MULTIPLAYER CLIENT
 // ============================================================================
+function applyGuestGameState(payload) {
+  if (!payload || !Array.isArray(payload.players) || payload.players.length === 0) return;
+  const incomingMatchId = payload.matchId || null;
+  const isNewMatch = !isGuestMode || (incomingMatchId && incomingMatchId !== activeGuestMatchId);
+
+  if (isNewMatch) {
+    clearTimeout(guestRecoveryTimer);
+    guestRecoveryTimer = null;
+    enterGuestArena(payload);
+  } else {
+    const seq = Number(payload.stateSeq) || 0;
+    if (seq > 0 && seq < lastGuestStateSeq) return; // Ignore stale out-of-order frame
+    if (seq > 0) lastGuestStateSeq = seq;
+    guestSnapshot = payload;
+  }
+  renderArena();
+}
+
+async function pullGuestIntoLiveMatchIfNeeded(room, attempt = 0) {
+  if (!room || roomClient.isHost || roomClient.isLocalOnly) return;
+  if (room.inGame && !isGuestMode) {
+    const res = await roomClient.fetchGameState();
+    if (res && res.state && res.state.players && res.state.players.length) {
+      applyGuestGameState(res.state);
+      return;
+    }
+    // Host might still be initializing the deck — retry briefly so Guest NEVER stays stuck in lobby!
+    if (attempt < 6 && roomClient.room && roomClient.room.inGame && !isGuestMode) {
+      clearTimeout(guestRecoveryTimer);
+      guestRecoveryTimer = setTimeout(() => {
+        pullGuestIntoLiveMatchIfNeeded(roomClient.room, attempt + 1);
+      }, 350);
+    }
+  }
+}
+
 const roomClient = new CreativeRoomClient({
-  onRoomUpdate: (room) => renderCreativeRoom(room),
+  onRoomUpdate: (room) => {
+    renderCreativeRoom(room);
+    pullGuestIntoLiveMatchIfNeeded(room, 0);
+  },
 
   onKicked: () => {
+    clearTimeout(guestRecoveryTimer);
+    guestRecoveryTimer = null;
+    isRoomMatch = false;
+    isGuestMode = false;
+    activeGuestMatchId = null;
+    guestSnapshot = null;
     document.getElementById('creativeRoomModal').classList.add('hidden');
     alert('Chủ phòng đã mời bạn ra khỏi phòng.');
   },
 
   onRelay: async (type, payload) => {
     // HOST receives actions & prompt replies from Guests
-    if (isRoomMatch && roomClient.isHost) {
+    if (roomClient.room && roomClient.isHost && isRoomMatch) {
       if (type === 'player_action') {
         const seatIdx = Number(payload.seatIndex);
         if (payload.action === 'play') await engine.humanPlayCard(payload.cardUid, null, seatIdx);
@@ -206,19 +254,17 @@ const roomClient = new CreativeRoomClient({
       return;
     }
 
-    // GUEST receives live match state, VFX, prompts, and victory from Host!
-    if (isRoomMatch && !roomClient.isHost) {
+    // GUEST receives live match state, VFX, prompts, return-to-room, and victory from Host!
+    if (roomClient.room && !roomClient.isHost) {
       if (type === 'game_state') {
-        if (!isGuestMode) {
-          enterGuestArena(payload);
-        }
-        guestSnapshot = payload;
-        renderArena();
+        applyGuestGameState(payload);
+      } else if (type === 'return_to_room') {
+        returnToLobby();
       } else if (type === 'ticker_msg') {
         const el = document.getElementById('actionTicker');
         if (el) el.textContent = payload.text || '';
       } else if (type === 'vfx_event') {
-        replayNetworkVFX(payload);
+        if (isGuestMode) replayNetworkVFX(payload);
       } else if (type === 'remote_prompt' && payload.seatIndex === myViewerSeat) {
         let value = null;
         if (payload.kind === 'color') value = await showColorPickerModal(payload.promptText, false);
@@ -498,12 +544,19 @@ async function openCreativeRoomAsHost() {
 
 async function joinCreativeRoomByCode(code) {
   sfx.click();
-  document.getElementById('crPlayerNameInput').value = profile.name;
+  isRoomMatch = true;
+  const preferredName = profile.name && profile.name !== 'Chủ Phòng' ? profile.name : '';
+  document.getElementById('crPlayerNameInput').value = preferredName || 'Người chơi';
   syncAvatarPickButtons(profile.avatar);
   document.getElementById('creativeRoomModal').classList.remove('hidden');
   try {
-    await roomClient.joinRoom(code, profile.name, profile.avatar);
+    const room = await roomClient.joinRoom(code, preferredName, profile.avatar);
     document.getElementById('joinRoomCodeInput').value = '';
+    const mySeat = room?.seats?.find((s) => s && s.clientId === roomClient.clientId);
+    if (mySeat) {
+      document.getElementById('crPlayerNameInput').value = mySeat.name;
+      syncAvatarPickButtons(mySeat.avatar);
+    }
   } catch (err) {
     document.getElementById('creativeRoomStatus').textContent = err.message;
   }
@@ -627,8 +680,44 @@ function escapeHtml(str) {
 function wireCreativeRoomControls() {
   document.getElementById('btnCloseCreativeRoom').addEventListener('click', async () => {
     sfx.click();
+    clearTimeout(guestRecoveryTimer);
+    guestRecoveryTimer = null;
+    isRoomMatch = false;
+    isGuestMode = false;
+    activeGuestMatchId = null;
+    lastGuestStateSeq = 0;
+    guestSnapshot = null;
     document.getElementById('creativeRoomModal').classList.add('hidden');
     await roomClient.leaveRoom();
+  });
+
+  // Safety net: if a Guest is waiting in Creative Room (or switches back from another mobile tab),
+  // periodically check /api/rooms/:code/state so a buffered/dropped SSE frame can NEVER leave them stuck!
+  setInterval(async () => {
+    if (!roomClient.room || roomClient.isHost || roomClient.isLocalOnly) return;
+    const modalOpen = !document.getElementById('creativeRoomModal').classList.contains('hidden');
+    if (modalOpen && !isGuestMode) {
+      const res = await roomClient.fetchGameState();
+      if (res?.room) {
+        roomClient.room = res.room;
+        renderCreativeRoom(res.room);
+      }
+      if (res?.inGame && res.state && res.state.players?.length) {
+        applyGuestGameState(res.state);
+      }
+    }
+  }, 2000);
+
+  document.addEventListener('visibilitychange', async () => {
+    if (document.visibilityState !== 'visible') return;
+    if (!roomClient.room || roomClient.isHost || roomClient.isLocalOnly) return;
+    const res = await roomClient.fetchGameState();
+    if (res?.inGame && res.state && res.state.players?.length) {
+      applyGuestGameState(res.state);
+    } else if (res?.room) {
+      roomClient.room = res.room;
+      renderCreativeRoom(res.room);
+    }
   });
 
   document.getElementById('btnCopyInviteLink').addEventListener('click', async () => {
@@ -768,29 +857,48 @@ function startCreativeMatch(cfg, roster) {
   isRoomMatch = true;
   isGuestMode = false;
   guestSnapshot = null;
+  activeGuestMatchId = null;
+  lastGuestStateSeq = 0;
   myViewerSeat = 0;
+
+  // Ensure Host is always index 0 in engine.players even if original seat 0 left earlier
+  const hostPos = roster.findIndex((s) => s && s.clientId === roomClient.clientId);
+  const orderedRoster = hostPos > 0
+    ? [...roster.slice(hostPos), ...roster.slice(0, hostPos)]
+    : roster;
 
   roomClient.updateRoom({ inGame: true });
   openArenaUI(cfg.arena, cfg.cardBack);
-  engine.startMatch({ ...cfg, roster });
+  engine.startMatch({ ...cfg, roster: orderedRoster });
 }
 
 function enterGuestArena(snapshot) {
   isRoomMatch = true;
   isGuestMode = true;
+  activeGuestMatchId = snapshot.matchId || null;
+  lastGuestStateSeq = Number(snapshot.stateSeq) || 0;
   guestSnapshot = snapshot;
   const matchedIdx = Array.isArray(snapshot.players)
     ? snapshot.players.findIndex((p) => p.clientId && p.clientId === roomClient.clientId)
     : -1;
   myViewerSeat = matchedIdx >= 0 ? matchedIdx : roomClient.mySeatIndex;
+  ['colorPickerModal', 'customRuleModal', 'rouletteModal', 'gameOverModal'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.classList.add('hidden');
+  });
   openArenaUI(snapshot.settings.arena, snapshot.settings.cardBack);
 }
 
 function returnToLobby() {
   sfx.click();
+  clearTimeout(guestRecoveryTimer);
+  guestRecoveryTimer = null;
   engine.active = false;
   engine.turnToken++;
+  const wasGuest = isGuestMode;
   isGuestMode = false;
+  activeGuestMatchId = null;
+  lastGuestStateSeq = 0;
   guestSnapshot = null;
   ambient.stop();
   stopMatchTimer();
@@ -798,8 +906,11 @@ function returnToLobby() {
   document.getElementById('gameOverModal').classList.add('hidden');
   document.getElementById('gameScreen').classList.remove('active');
   document.getElementById('lobbyScreen').classList.add('active');
-  if (isRoomMatch && roomClient.room) {
-    if (roomClient.isHost) roomClient.updateRoom({ inGame: false });
+  if ((isRoomMatch || wasGuest) && roomClient.room) {
+    if (roomClient.isHost) {
+      roomClient.updateRoom({ inGame: false });
+      roomClient.relay('return_to_room', {});
+    }
     document.getElementById('creativeRoomModal').classList.remove('hidden');
   }
   saveProfile();

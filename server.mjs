@@ -183,6 +183,7 @@ async function handleApi(req, res, urlObj) {
       code,
       hostId: clientId,
       inGame: false,
+      lastGameState: null,
       config: cfg,
       seats,
       chat: [{ sender: 'Hệ thống', text: `Phòng sáng tạo ${code} (${cfg.maxPlayers} ghế) đã mở! Chia sẻ mã hoặc link để mời bạn bè.`, ts: Date.now() }],
@@ -209,11 +210,21 @@ async function handleApi(req, res, urlObj) {
 
   // GET /api/rooms/:code
   if (!action && method === 'GET') {
-    sendJson(res, 200, { room: sanitizeRoom(room) });
+    sendJson(res, 200, { room: sanitizeRoom(room), hasGameState: !!room.lastGameState });
     return true;
   }
 
-  // GET /api/rooms/:code/events — SSE live stream
+  // GET /api/rooms/:code/state — HTTP fallback snapshot if a guest missed an SSE frame
+  if (action === 'state' && method === 'GET') {
+    sendJson(res, 200, {
+      inGame: room.inGame,
+      state: room.lastGameState || null,
+      room: sanitizeRoom(room)
+    });
+    return true;
+  }
+
+  // GET /api/rooms/:code/events — SSE live stream (Cloud Run / mobile resilient)
   if (action === 'events' && method === 'GET') {
     const clientId = urlObj.searchParams.get('clientId') || genClientId();
     res.writeHead(200, {
@@ -222,16 +233,24 @@ async function handleApi(req, res, urlObj) {
       Connection: 'keep-alive',
       'X-Accel-Buffering': 'no'
     });
+    if (typeof res.flushHeaders === 'function') res.flushHeaders();
+    res.write(`retry: 2000\n\n`);
     res.write(`event: room_update\ndata: ${JSON.stringify(sanitizeRoom(room))}\n\n`);
+    // If match is already live (e.g. guest reconnected or joined SSE right as host started), push latest state immediately!
+    if (room.inGame && room.lastGameState && clientId !== room.hostId) {
+      res.write(`event: game_state\ndata: ${JSON.stringify(room.lastGameState)}\n\n`);
+    }
     room.clients.set(clientId, res);
 
     const ping = setInterval(() => {
       try { res.write(': ping\n\n'); } catch {}
-    }, 20000);
+    }, 12000);
 
     req.on('close', () => {
       clearInterval(ping);
-      room.clients.delete(clientId);
+      if (room.clients.get(clientId) === res) {
+        room.clients.delete(clientId);
+      }
     });
     return true;
   }
@@ -259,7 +278,8 @@ async function handleApi(req, res, urlObj) {
     }
 
     const clientId = genClientId();
-    const guestName = String(body.name || `Bạn ${seatIndex + 1}`).trim().slice(0, 18) || `Bạn ${seatIndex + 1}`;
+    const rawName = String(body.name || '').trim().slice(0, 18);
+    const guestName = rawName || `Bạn ${seatIndex + 1}`;
     const usedAvatars = new Set(room.seats.filter(Boolean).map((s) => s.avatar));
     const fallbackAv = VALID_AVATARS.find((a) => !usedAvatars.has(a)) || VALID_AVATARS[seatIndex % VALID_AVATARS.length];
     const avatar = VALID_AVATARS.includes(body.avatar) ? body.avatar : fallbackAv;
@@ -293,6 +313,8 @@ async function handleApi(req, res, urlObj) {
         if (nextHuman) {
           room.hostId = nextHuman.clientId;
           nextHuman.vip = 'HOST';
+          room.inGame = false;
+          room.lastGameState = null;
         } else {
           rooms.delete(code);
           sendJson(res, 200, { ok: true, closed: true });
@@ -328,6 +350,7 @@ async function handleApi(req, res, urlObj) {
 
     if (typeof body.inGame === 'boolean' && isHost) {
       room.inGame = body.inGame;
+      if (!body.inGame) room.lastGameState = null;
     }
 
     if (body.addBot !== undefined && isHost) {
@@ -387,6 +410,18 @@ async function handleApi(req, res, urlObj) {
     const body = await readJsonBody(req);
     const { type, payload, clientId } = body;
     if (type) {
+      if (type === 'game_state' && clientId === room.hostId && payload) {
+        room.inGame = true;
+        const prev = room.lastGameState;
+        const isNewer =
+          !prev ||
+          (payload.matchId && payload.matchId !== prev.matchId) ||
+          (Number(payload.stateSeq) || 0) >= (Number(prev.stateSeq) || 0);
+        if (isNewer) room.lastGameState = payload;
+      } else if ((type === 'game_over' || type === 'return_to_room') && clientId === room.hostId) {
+        room.inGame = false;
+        room.lastGameState = null;
+      }
       broadcastRoom(room, type, payload || {}, clientId || null);
     }
     sendJson(res, 200, { ok: true });

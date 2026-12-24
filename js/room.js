@@ -188,7 +188,7 @@ export class CreativeRoomClient {
       } catch {}
     });
 
-    ['game_state', 'vfx_event', 'remote_prompt', 'remote_prompt_reply', 'player_action', 'game_over', 'ticker_msg'].forEach((evt) => {
+    ['game_state', 'vfx_event', 'remote_prompt', 'remote_prompt_reply', 'player_action', 'game_over', 'ticker_msg', 'return_to_room'].forEach((evt) => {
       this.sse.addEventListener(evt, (e) => {
         try {
           const payload = JSON.parse(e.data);
@@ -196,6 +196,15 @@ export class CreativeRoomClient {
         } catch {}
       });
     });
+  }
+
+  async fetchGameState() {
+    if (!this.code || this.isLocalOnly) return null;
+    try {
+      const res = await fetch(`/api/rooms/${encodeURIComponent(this.code)}/state`, { cache: 'no-store' });
+      if (res.ok) return await res.json();
+    } catch {}
+    return null;
   }
 
   async updateRoom(patch) {
