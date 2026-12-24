@@ -18,8 +18,22 @@ export const COLOR_NAMES_VI = {
 export const BOT_PROFILES = [
   { id: 'bot_1', name: 'Xiana', vip: 'VIP 3', avatar: 'xiana', style: 'aggressive' },
   { id: 'bot_2', name: 'Hậu', vip: 'VIP 5', avatar: 'hau', style: 'tactical' },
-  { id: 'bot_3', name: 'RiSa', vip: 'VIP 6', avatar: 'risa', style: 'chaotic' }
+  { id: 'bot_3', name: 'RiSa', vip: 'VIP 6', avatar: 'risa', style: 'chaotic' },
+  { id: 'bot_4', name: 'Kaito', vip: 'VIP 7', avatar: 'kaito', style: 'aggressive' },
+  { id: 'bot_5', name: 'Mina', vip: 'VIP 4', avatar: 'mina', style: 'tactical' },
+  { id: 'bot_6', name: 'Bảo', vip: 'VIP 8', avatar: 'bao', style: 'chaotic' },
+  { id: 'bot_7', name: 'Linh', vip: 'VIP 9', avatar: 'linh', style: 'aggressive' }
 ];
+
+export const SEAT_LAYOUTS = {
+  2: ['bottom', 'top'],
+  3: ['bottom', 'left', 'right'],
+  4: ['bottom', 'left', 'top', 'right'],
+  5: ['bottom', 'left', 'top-left', 'top-right', 'right'],
+  6: ['bottom', 'left', 'top-left', 'top', 'top-right', 'right'],
+  7: ['bottom', 'left-low', 'left-high', 'top-left', 'top-right', 'right-high', 'right-low'],
+  8: ['bottom', 'left-low', 'left-high', 'top-left', 'top', 'top-right', 'right-high', 'right-low']
+};
 
 export const CUSTOM_DECREES = [
   {
@@ -157,15 +171,11 @@ export class UnoGameEngine {
     this.busy = true;
     const token = ++this.turnToken;
 
-    const seatLayouts = {
-      2: ['bottom', 'top'],
-      3: ['bottom', 'left', 'right'],
-      4: ['bottom', 'left', 'top', 'right']
-    };
-
     if (Array.isArray(roster) && roster.length >= 2) {
-      const seats = seatLayouts[roster.length] || seatLayouts[4];
-      this.players = roster.map((entry, idx) => ({
+      const trimmed = roster.slice(0, 8);
+      const seats = SEAT_LAYOUTS[trimmed.length] || SEAT_LAYOUTS[8];
+      this.settings.playerCount = trimmed.length;
+      this.players = trimmed.map((entry, idx) => ({
         index: idx,
         id: entry.clientId || `seat_${idx}`,
         clientId: entry.clientId || null,
@@ -174,7 +184,7 @@ export class UnoGameEngine {
         isRemote: entry.type === 'human' && idx !== 0,
         seat: seats[idx],
         vip: entry.vip || (idx === 0 ? 'HOST' : entry.type === 'human' ? `P${idx + 1}` : 'BOT'),
-        avatar: entry.avatar || (idx === 0 ? 'you' : BOT_PROFILES[(idx - 1) % 3].avatar),
+        avatar: entry.avatar || (idx === 0 ? 'you' : BOT_PROFILES[(idx - 1) % BOT_PROFILES.length].avatar),
         style: entry.style || 'tactical',
         hand: [],
         eliminated: false,
@@ -188,8 +198,9 @@ export class UnoGameEngine {
         calledUno: false
       }));
     } else {
-      const count = Number(this.settings.playerCount) || 4;
-      const seats = seatLayouts[count] || seatLayouts[4];
+      const count = Math.max(2, Math.min(8, Number(this.settings.playerCount) || 4));
+      this.settings.playerCount = count;
+      const seats = SEAT_LAYOUTS[count] || SEAT_LAYOUTS[4];
       this.players = [
         {
           index: 0,
@@ -215,7 +226,7 @@ export class UnoGameEngine {
       ];
 
       for (let i = 1; i < count; i++) {
-        const bot = BOT_PROFILES[i - 1];
+        const bot = BOT_PROFILES[(i - 1) % BOT_PROFILES.length];
         this.players.push({
           index: i,
           id: bot.id,
@@ -241,8 +252,9 @@ export class UnoGameEngine {
       }
     }
 
-    // Build & shuffle deck
-    this.drawPile = buildDeck(this.settings.deckMode);
+    // Build & shuffle deck (auto-scale to 2-deck shoe for large 5-8 player tables!)
+    const deckCopies = (this.players.length >= 6 || (this.players.length >= 5 && this.settings.deckMode === 'no_mercy_classic')) ? 2 : 1;
+    this.drawPile = buildDeck(this.settings.deckMode, deckCopies);
 
     // Pick a clean non-wild colored number card as opening top card
     let starterIdx = this.drawPile.findIndex((c) => c.category === 'number' && c.value !== '0' && c.value !== '7');
@@ -262,12 +274,13 @@ export class UnoGameEngine {
 
     this.currentPlayerIndex = 0;
     this.hooks.onRender();
-    this.hooks.onTicker(`Trận đấu bắt đầu! Lượt của ${this.players[0].name} — đánh lá đầu tiên!`);
+    this.hooks.onTicker(`Trận đấu ${this.players.length} người bắt đầu! Lượt của ${this.players[0].name}!`);
 
+    const dealStagger = this.players.length >= 6 ? 70 : 105;
     this.players.forEach((p, idx) => {
       setTimeout(() => {
-        this.hooks.onDrawFlight(p.index, Math.min(startCards, 5));
-      }, idx * 110);
+        this.hooks.onDrawFlight(p.index, Math.min(startCards, 4));
+      }, idx * dealStagger);
     });
 
     await sleep(550);
@@ -1536,12 +1549,13 @@ export class UnoGameEngine {
 
     // Handle frozen players
     let freezeGuard = 0;
-    while (this.currentPlayer.frozenTurns > 0 && freezeGuard < 6) {
+    const maxFreezeLoop = this.players.length + 2;
+    while (this.currentPlayer.frozenTurns > 0 && freezeGuard < maxFreezeLoop) {
       const fp = this.currentPlayer;
       fp.frozenTurns--;
       this.hooks.onTicker(`${fp.name} đang bị đóng băng — mất lượt!`);
       this.hooks.onRender();
-      await sleep(620);
+      await sleep(this.players.length >= 6 ? 480 : 620);
       if (token !== this.turnToken || !this.active) return;
       this.currentPlayerIndex = this.getNextActiveIndex(this.currentPlayerIndex, 1);
       freezeGuard++;
@@ -1564,7 +1578,7 @@ export class UnoGameEngine {
       }
     } else {
       this.busy = true;
-      await sleep(760);
+      await sleep(this.players.length >= 6 ? 560 : 740);
       if (token !== this.turnToken || !this.active) return;
       await this.runBotTurn(this.currentPlayer);
     }

@@ -59,10 +59,15 @@
     <main class="lobby-stage">
       <!-- Top Control Strip: Player Count + Real Painted Arena Thumbnails -->
       <div class="lobby-top-controls">
-        <div class="blue-seg-group" id="playerCountSeg">
-          <button type="button" class="blue-seg-btn" data-val="2"><span class="icon-slot" data-icon="user"></span><span>2 Người</span></button>
-          <button type="button" class="blue-seg-btn" data-val="3"><span class="icon-slot" data-icon="users"></span><span>3 Người</span></button>
-          <button type="button" class="blue-seg-btn active" data-val="4"><span class="icon-slot" data-icon="users"></span><span>4 Người</span></button>
+        <div class="blue-seg-group player-count-group" id="playerCountSeg" aria-label="Số người chơi">
+          <span class="seg-group-title"><span class="icon-slot" data-icon="users"></span><span>Số người:</span></span>
+          <button type="button" class="blue-seg-btn count-btn" data-val="2">2</button>
+          <button type="button" class="blue-seg-btn count-btn" data-val="3">3</button>
+          <button type="button" class="blue-seg-btn count-btn active" data-val="4">4</button>
+          <button type="button" class="blue-seg-btn count-btn" data-val="5">5</button>
+          <button type="button" class="blue-seg-btn count-btn" data-val="6">6</button>
+          <button type="button" class="blue-seg-btn count-btn" data-val="7">7</button>
+          <button type="button" class="blue-seg-btn count-btn" data-val="8">8</button>
         </div>
 
         <div class="arena-picker" id="arenaSwatches" aria-label="Chọn bàn đấu">
@@ -191,10 +196,8 @@
       </div>
     </header>
 
-    <!-- Opponents Layer -->
-    <div id="seatTop" class="opponent-seat seat-top" data-seat="top"></div>
-    <div id="seatLeft" class="opponent-seat seat-left" data-seat="left"></div>
-    <div id="seatRight" class="opponent-seat seat-right" data-seat="right"></div>
+    <!-- Opponents Layer (Dynamic 1-7 opponent seats for 2-8 player tables) -->
+    <div id="opponentsLayer" class="opponents-layer" aria-label="Danh sách đối thủ"></div>
 
     <!-- Upper-Left Draw Pile + Golden Diamond Cue -->
     <div class="draw-pile-anchor">
@@ -465,17 +468,29 @@
 
       <!-- Two-Column Creative Room Workspace -->
       <div class="creative-room-grid">
-        <!-- Column 1: 4 Live Player Seats + Player Identity + Live Room Chat -->
+        <!-- Column 1: 2-8 Live Player Seats + Player Identity + Live Room Chat -->
         <div class="cr-col-left">
           <div class="cr-profile-bar">
-            <span class="cr-small-label">Tên của bạn:</span>
+            <span class="cr-small-label">Tên:</span>
             <input id="crPlayerNameInput" type="text" class="room-input name-input" maxlength="16" value="Chủ Phòng" />
-            <div class="cr-avatar-picks" id="crAvatarPicks" title="Chọn nhân vật 3D">
+            <div class="cr-avatar-picks" id="crAvatarPicks" title="Chọn nhân vật 3D (8 nhân vật)">
               <button type="button" class="cr-av-btn active" data-av="you"><span class="avatar-sprite av-you"></span></button>
               <button type="button" class="cr-av-btn" data-av="xiana"><span class="avatar-sprite av-xiana"></span></button>
               <button type="button" class="cr-av-btn" data-av="hau"><span class="avatar-sprite av-hau"></span></button>
               <button type="button" class="cr-av-btn" data-av="risa"><span class="avatar-sprite av-risa"></span></button>
+              <button type="button" class="cr-av-btn" data-av="kaito"><span class="avatar-sprite av-kaito"></span></button>
+              <button type="button" class="cr-av-btn" data-av="mina"><span class="avatar-sprite av-mina"></span></button>
+              <button type="button" class="cr-av-btn" data-av="bao"><span class="avatar-sprite av-bao"></span></button>
+              <button type="button" class="cr-av-btn" data-av="linh"><span class="avatar-sprite av-linh"></span></button>
             </div>
+          </div>
+
+          <div class="cr-seats-header">
+            <span id="crSeatsCounter" class="cr-seats-counter">Ghế bàn đấu: 2 / 4</span>
+            <button id="btnFillBots" type="button" class="mini-cyan-btn hidden">
+              <span class="icon-slot" data-icon="plus"></span>
+              <span>Điền đủ Bot</span>
+            </button>
           </div>
 
           <div id="creativeSeatsGrid" class="cr-seats-grid"></div>
@@ -500,6 +515,19 @@
               <button type="button" class="arena-thumb small" data-arena="emerald"><img src="assets/ui/arena_emerald.webp" alt="Emerald" /><span>Thảo Nguyên</span></button>
               <button type="button" class="arena-thumb small" data-arena="alpine"><img src="assets/ui/arena_alpine.webp" alt="Alpine" /><span>Băng Đảo</span></button>
               <button type="button" class="arena-thumb small" data-arena="obsidian"><img src="assets/ui/arena_obsidian.webp" alt="Obsidian" /><span>Nham Thạch</span></button>
+            </div>
+          </div>
+
+          <div class="cr-rule-row">
+            <span class="cr-rule-label">Số người tối đa</span>
+            <div class="seg-control compact" id="crMaxPlayersSeg">
+              <button type="button" class="seg-btn" data-val="2">2</button>
+              <button type="button" class="seg-btn" data-val="3">3</button>
+              <button type="button" class="seg-btn active" data-val="4">4</button>
+              <button type="button" class="seg-btn" data-val="5">5</button>
+              <button type="button" class="seg-btn" data-val="6">6</button>
+              <button type="button" class="seg-btn" data-val="7">7</button>
+              <button type="button" class="seg-btn" data-val="8">8</button>
             </div>
           </div>
 

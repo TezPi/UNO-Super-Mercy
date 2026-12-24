@@ -1833,7 +1833,7 @@ body[data-arena="obsidian"] {
 
 /* Leaderboard Modal */
 .ranks-modal { width: min(560px, 94vw); }
-.ranks-list { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; }
+.ranks-list { margin-top: 16px; display: flex; flex-direction: column; gap: 10px; max-height: 440px; overflow-y: auto; padding-right: 4px; }
 .rank-row {
   display: flex;
   align-items: center;
@@ -2044,7 +2044,7 @@ body[data-arena="obsidian"] {
 .gameover-actions { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
 
 /* ==========================================================================
-   3D CARTOON AVATAR SPRITE SHEET (1024x256 single 38KB asset, 0ms load!)
+   3D CARTOON AVATAR SPRITE SHEET (2048x256 single 80KB asset, 8 unique characters!)
    ========================================================================== */
 .avatar-sprite {
   display: block;
@@ -2052,14 +2052,18 @@ body[data-arena="obsidian"] {
   height: 100%;
   border-radius: inherit;
   background-image: url('../assets/avatars/avatars_sheet.webp');
-  background-size: 400% 100%;
+  background-size: 800% 100%;
   background-repeat: no-repeat;
 }
 
 .av-you   { background-position: 0% 0%; }
-.av-xiana { background-position: 33.3333% 0%; }
-.av-hau   { background-position: 66.6667% 0%; }
-.av-risa  { background-position: 100% 0%; }
+.av-xiana { background-position: 14.2857% 0%; }
+.av-hau   { background-position: 28.5714% 0%; }
+.av-risa  { background-position: 42.8571% 0%; }
+.av-kaito { background-position: 57.1429% 0%; }
+.av-mina  { background-position: 71.4286% 0%; }
+.av-bao   { background-position: 85.7143% 0%; }
+.av-linh  { background-position: 100% 0%; }
 
 .uno-avatar-frame .avatar-sprite {
   border-radius: 14px;
@@ -2085,14 +2089,15 @@ body[data-arena="obsidian"] {
 }
 
 /* ==========================================================================
-   CREATIVE ROOM MODAL ("YOUR ROOM / YOUR RULES" — UNO!™ Mobile Style)
+   CREATIVE ROOM MODAL ("YOUR ROOM / YOUR RULES" — 2 to 8 Players!)
    ========================================================================== */
 .creative-room-modal {
-  width: min(1060px, 96vw);
-  max-height: 92vh;
+  width: min(1080px, 96vw);
+  max-height: 94vh;
+  padding: 18px 24px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
   overflow-y: auto;
 }
 
@@ -2146,7 +2151,7 @@ body[data-arena="obsidian"] {
 }
 
 .room-input:focus { border-color: #ffe438; }
-.name-input { width: 150px; }
+.name-input { width: 132px; }
 .chat-input { flex: 1; min-width: 0; }
 
 .mini-gold-btn, .mini-cyan-btn, .mini-red-btn {
@@ -2179,8 +2184,8 @@ body[data-arena="obsidian"] {
 .mini-red-btn {
   background: linear-gradient(180deg, #ff5e57, #c7141d);
   box-shadow: 0 3px 0 #6e080e;
-  padding: 5px 10px;
-  font-size: 0.74rem;
+  padding: 4px 9px;
+  font-size: 0.72rem;
 }
 
 .mini-gold-btn:hover, .mini-cyan-btn:hover, .mini-red-btn:hover {
@@ -2190,18 +2195,18 @@ body[data-arena="obsidian"] {
 
 .creative-room-grid {
   display: grid;
-  grid-template-columns: 1.05fr 1fr;
-  gap: 16px;
+  grid-template-columns: 1.08fr 1fr;
+  gap: 14px;
 }
 
 .cr-col-left, .cr-col-right {
   display: flex;
   flex-direction: column;
-  gap: 11px;
+  gap: 10px;
   background: rgba(6, 22, 54, 0.56);
   border: 2px solid rgba(255, 255, 255, 0.2);
   border-radius: 18px;
-  padding: 14px;
+  padding: 13px;
 }
 
 .cr-col-right.readonly {
@@ -2215,54 +2220,84 @@ body[data-arena="obsidian"] {
 .cr-profile-bar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 7px;
   flex-wrap: wrap;
 }
 
 .cr-small-label {
   font-family: var(--font-heading);
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 700;
   color: #bfe2ff;
 }
 
 .cr-avatar-picks {
   display: flex;
-  gap: 5px;
+  gap: 4px;
+  flex-wrap: wrap;
 }
 
 .cr-av-btn {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
   border: 2px solid rgba(255, 255, 255, 0.45);
   padding: 0;
   overflow: hidden;
   cursor: pointer;
   background: #0a2048;
+  transition: transform 0.12s ease;
 }
 
 .cr-av-btn.active {
   border-color: #ffe438;
   box-shadow: 0 0 0 2px rgba(255, 228, 56, 0.5);
-  transform: scale(1.08);
+  transform: scale(1.1);
+}
+
+.cr-seats-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cr-seats-counter {
+  font-family: var(--font-heading);
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: #ffe438;
 }
 
 .cr-seats-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: 9px;
+}
+
+.cr-seats-grid.is-dense {
+  gap: 7px;
+  max-height: 274px;
+  overflow-y: auto;
+  padding-right: 3px;
 }
 
 .cr-seat-card {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 10px;
+  gap: 9px;
+  padding: 9px;
   border-radius: 14px;
   background: rgba(14, 46, 102, 0.68);
   border: 2px solid rgba(255, 255, 255, 0.28);
-  min-height: 78px;
+  min-height: 74px;
+}
+
+.cr-seats-grid.is-dense .cr-seat-card {
+  min-height: 58px;
+  padding: 6px 8px;
+  gap: 8px;
+  border-radius: 12px;
 }
 
 .cr-seat-card.is-me {
@@ -2278,12 +2313,19 @@ body[data-arena="obsidian"] {
 }
 
 .cr-seat-av {
-  width: 50px;
-  height: 50px;
+  width: 48px;
+  height: 48px;
   border-radius: 13px;
   border: 2.5px solid #fffdf5;
   overflow: hidden;
   flex-shrink: 0;
+}
+
+.cr-seats-grid.is-dense .cr-seat-av {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+  border-width: 2px;
 }
 
 .cr-seat-meta {
@@ -2296,7 +2338,7 @@ body[data-arena="obsidian"] {
 
 .cr-seat-name {
   font-family: var(--font-heading);
-  font-size: 0.92rem;
+  font-size: 0.9rem;
   font-weight: 800;
   color: #fff;
   white-space: nowrap;
@@ -2304,8 +2346,12 @@ body[data-arena="obsidian"] {
   text-overflow: ellipsis;
 }
 
+.cr-seats-grid.is-dense .cr-seat-name {
+  font-size: 0.82rem;
+}
+
 .cr-seat-role {
-  font-size: 0.72rem;
+  font-size: 0.7rem;
   font-weight: 700;
   color: #93c5fd;
 }
@@ -2318,7 +2364,7 @@ body[data-arena="obsidian"] {
 }
 
 .cr-chat-messages {
-  height: 112px;
+  height: 98px;
   overflow-y: auto;
   padding: 8px 10px;
   border-radius: 12px;
@@ -2362,7 +2408,7 @@ body[data-arena="obsidian"] {
 
 .arena-thumb.small {
   width: 100%;
-  height: 48px;
+  height: 46px;
   border-radius: 10px;
   border-width: 2.5px;
 }
@@ -2372,7 +2418,7 @@ body[data-arena="obsidian"] {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 4px 0;
+  padding: 3px 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
@@ -2380,10 +2426,15 @@ body[data-arena="obsidian"] {
 
 .cr-rule-label {
   font-family: var(--font-heading);
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 700;
   color: #d6ecff;
   white-space: nowrap;
+}
+
+.seg-control.compact .seg-btn {
+  padding: 5px 9px;
+  font-size: 0.8rem;
 }
 
 .cr-footer {
@@ -2401,13 +2452,239 @@ body[data-arena="obsidian"] {
 }
 
 /* ==========================================================================
+   2-8 PLAYER SELECTOR & 5-8 PLAYER DENSE TABLE ARENA LAYOUT
+   ========================================================================== */
+.player-count-group {
+  align-items: center;
+  padding: 4px 6px;
+}
+
+.seg-group-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px 0 6px;
+  font-family: var(--font-heading);
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: #ffe87a;
+  white-space: nowrap;
+}
+
+.blue-seg-btn.count-btn {
+  min-width: 36px;
+  padding: 7px 10px;
+  justify-content: center;
+  font-size: 0.96rem;
+}
+
+.opponents-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 16;
+}
+
+.opponents-layer .opponent-seat {
+  pointer-events: auto;
+}
+
+/* Extended Opponent Seat Coordinates (Clockwise for 5, 6, 7, 8 Players) */
+.seat-top-left {
+  top: 62px;
+  left: 34%;
+  transform: translateX(-50%);
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.seat-top-right {
+  top: 62px;
+  left: 66%;
+  transform: translateX(-50%);
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.game-screen[data-players="6"] .seat-top-left,
+.game-screen[data-players="8"] .seat-top-left {
+  top: 64px;
+  left: 26%;
+}
+
+.game-screen[data-players="6"] .seat-top-right,
+.game-screen[data-players="8"] .seat-top-right {
+  top: 64px;
+  left: 74%;
+}
+
+.seat-left-high {
+  top: 26%;
+  left: 16px;
+  transform: translateY(-50%);
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.seat-left-low {
+  top: 53%;
+  left: 16px;
+  transform: translateY(-50%);
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.seat-right-high {
+  top: 26%;
+  right: 16px;
+  transform: translateY(-50%);
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 8px;
+}
+
+.seat-right-low {
+  top: 53%;
+  right: 16px;
+  transform: translateY(-50%);
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Dense 5-8 Player Table Compaction (Zero Overlap across 720p & 900p+!) */
+.game-screen.dense-table {
+  --opp-card-w: clamp(32px, 2.8vw, 44px);
+}
+
+.game-screen.dense-table .seat-top {
+  top: 58px;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.game-screen.dense-table .seat-left {
+  top: 44%;
+  left: 16px;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+
+.game-screen.dense-table .seat-right {
+  top: 44%;
+  right: 16px;
+  flex-direction: row-reverse;
+  align-items: center;
+  gap: 8px;
+}
+
+.game-screen.dense-table .uno-avatar-frame {
+  width: 56px;
+  height: 56px;
+  border-radius: 15px;
+  border-width: 3px;
+}
+
+.game-screen.dense-table .uno-avatar-frame .avatar-sprite {
+  border-radius: 12px;
+}
+
+.game-screen.dense-table .vip-ribbon {
+  font-size: 0.58rem;
+  padding: 1px 7px;
+  bottom: -7px;
+}
+
+.game-screen.dense-table .opp-medal-badge {
+  min-width: 22px;
+  height: 22px;
+  font-size: 0.72rem;
+  top: -7px;
+  right: -7px;
+}
+
+.game-screen.dense-table .opp-name-pill {
+  padding: 2px 9px;
+  font-size: 0.76rem;
+}
+
+.game-screen.dense-table .mercy-bar-wrap {
+  padding: 2px 7px;
+  gap: 5px;
+}
+
+.game-screen.dense-table .mercy-bar-track {
+  width: 46px;
+  height: 6px;
+}
+
+.game-screen.dense-table .mercy-count {
+  font-size: 0.68rem;
+}
+
+.game-screen.dense-table .opp-fan {
+  height: calc(var(--opp-card-h) + 8px);
+  padding: 0 4px;
+}
+
+.game-screen.dense-table .seat-left .opp-fan,
+.game-screen.dense-table .seat-left-high .opp-fan,
+.game-screen.dense-table .seat-left-low .opp-fan {
+  transform: rotate(-12deg);
+  margin-left: 4px;
+}
+
+.game-screen.dense-table .seat-right .opp-fan,
+.game-screen.dense-table .seat-right-high .opp-fan,
+.game-screen.dense-table .seat-right-low .opp-fan {
+  transform: rotate(12deg);
+  margin-right: 4px;
+}
+
+.game-screen.dense-table .center-arena {
+  top: 49%;
+  width: clamp(244px, 24vw, 294px);
+  height: clamp(244px, 24vw, 294px);
+}
+
+.game-screen.dense-table .draw-pile-anchor {
+  top: 49%;
+  left: calc(50% - clamp(174px, 16vw, 224px));
+  transform: translate(-50%, -50%) rotate(-11deg);
+}
+
+.game-screen.dense-table .draw-pile-btn {
+  width: calc(var(--pile-w) * 0.78);
+  height: calc(var(--pile-h) * 0.78);
+}
+
+.game-screen.dense-table .target-prompt-banner {
+  top: auto;
+  bottom: 204px;
+}
+
+.standings-list {
+  max-height: 236px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+
+/* ==========================================================================
    RESPONSIVE ADJUSTMENTS
    ========================================================================== */
 @media (max-width: 960px) {
   .mode-cards-row { grid-template-columns: repeat(2, 1fr); }
   .creative-room-grid { grid-template-columns: 1fr; }
   .draw-pile-anchor { top: 21%; left: 20%; }
+  .game-screen.dense-table .draw-pile-anchor { top: 48%; left: calc(50% - 148px); }
   .center-arena { width: 260px; height: 260px; }
+  .game-screen.dense-table .center-arena { width: 210px; height: 210px; }
   .player-dock { left: 96px; right: 100px; }
   .uno-shout-btn { width: 72px; height: 72px; right: 14px; bottom: 44px; }
   .uno-btn-text { font-size: 1.24rem; }

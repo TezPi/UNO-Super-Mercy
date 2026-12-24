@@ -6,8 +6,22 @@
 const LOCAL_BOTS = [
   { name: 'Xiana', avatar: 'xiana', vip: 'BOT' },
   { name: 'Hậu', avatar: 'hau', vip: 'BOT' },
-  { name: 'RiSa', avatar: 'risa', vip: 'BOT' }
+  { name: 'RiSa', avatar: 'risa', vip: 'BOT' },
+  { name: 'Kaito', avatar: 'kaito', vip: 'BOT' },
+  { name: 'Mina', avatar: 'mina', vip: 'BOT' },
+  { name: 'Bảo', avatar: 'bao', vip: 'BOT' },
+  { name: 'Linh', avatar: 'linh', vip: 'BOT' }
 ];
+
+function pickLocalUnusedBot(seats, slot) {
+  const usedNames = new Set(seats.filter(Boolean).map((s) => s.name));
+  const usedAvs = new Set(seats.filter(Boolean).map((s) => s.avatar));
+  return (
+    LOCAL_BOTS.find((b) => !usedNames.has(b.name) && !usedAvs.has(b.avatar)) ||
+    LOCAL_BOTS.find((b) => !usedNames.has(b.name)) ||
+    LOCAL_BOTS[(slot - 1) % LOCAL_BOTS.length]
+  );
+}
 
 export class CreativeRoomClient {
   constructor(callbacks) {
@@ -92,6 +106,12 @@ export class CreativeRoomClient {
     this.isLocalOnly = true;
     this.code = 'LOCAL-' + Math.random().toString(36).slice(2, 6).toUpperCase();
     this.clientId = 'local_host';
+    const maxPlayers = Math.max(2, Math.min(8, Number(initialConfig.maxPlayers) || 4));
+    const seats = new Array(maxPlayers).fill(null);
+    seats[0] = { type: 'human', clientId: this.clientId, name: playerName || 'Chủ Phòng', avatar: playerAvatar || 'you', vip: 'HOST', ready: true };
+    for (let i = 1; i < maxPlayers; i++) {
+      seats[i] = { type: 'bot', clientId: null, ...pickLocalUnusedBot(seats, i), ready: true };
+    }
     this.room = {
       code: this.code,
       hostId: this.clientId,
@@ -100,21 +120,18 @@ export class CreativeRoomClient {
         arena: 'fiery',
         deckMode: 'no_mercy_plus',
         cardBack: 'Card_Back_Rainbow',
+        maxPlayers,
         startCards: 7,
         mercyLimit: 25,
         stackMode: 'standard',
         enableZeroSeven: true,
         spellPowerMult: 1,
         drawRule: 'until_playable',
-        ...initialConfig
+        ...initialConfig,
+        maxPlayers
       },
-      seats: [
-        { type: 'human', clientId: this.clientId, name: playerName || 'Chủ Phòng', avatar: playerAvatar || 'you', vip: 'HOST', ready: true },
-        { type: 'bot', clientId: null, ...LOCAL_BOTS[0], ready: true },
-        { type: 'bot', clientId: null, ...LOCAL_BOTS[1], ready: true },
-        { type: 'bot', clientId: null, ...LOCAL_BOTS[2], ready: true }
-      ],
-      chat: [{ sender: 'Hệ thống', text: 'Đang mở Phòng Sáng Tạo (Local). Chạy "npm run dev" để mời bạn bè chơi online cùng mạng!', ts: Date.now() }]
+      seats,
+      chat: [{ sender: 'Hệ thống', text: `Đang mở Phòng Sáng Tạo ${maxPlayers} ghế (Local). Chạy "npm run dev" để mời tới 8 bạn bè chơi online cùng mạng!`, ts: Date.now() }]
     };
     this.cb.onRoomUpdate(this.room);
     return this.room;
@@ -184,19 +201,37 @@ export class CreativeRoomClient {
   async updateRoom(patch) {
     if (!this.room) return;
     if (this.isLocalOnly) {
-      if (patch.config) this.room.config = { ...this.room.config, ...patch.config };
+      if (patch.config) {
+        this.room.config = { ...this.room.config, ...patch.config };
+        if (patch.config.maxPlayers !== undefined) {
+          const nextCap = Math.max(2, Math.min(8, Number(patch.config.maxPlayers) || 4));
+          this.room.config.maxPlayers = nextCap;
+          while (this.room.seats.length < nextCap) {
+            const idx = this.room.seats.length;
+            this.room.seats.push({ type: 'bot', clientId: null, ...pickLocalUnusedBot(this.room.seats, idx), ready: true });
+          }
+          if (this.room.seats.length > nextCap) {
+            this.room.seats.length = nextCap;
+          }
+        }
+      }
       if (typeof patch.inGame === 'boolean') this.room.inGame = patch.inGame;
       if (patch.addBot !== undefined) {
         const slot = Number(patch.addBot);
-        if (slot >= 1 && slot < 4 && !this.room.seats[slot]) {
-          const used = new Set(this.room.seats.filter(Boolean).map((s) => s.avatar));
-          const tpl = LOCAL_BOTS.find((b) => !used.has(b.avatar)) || LOCAL_BOTS[(slot - 1) % 3];
-          this.room.seats[slot] = { type: 'bot', clientId: null, ...tpl, ready: true };
+        if (slot >= 1 && slot < this.room.seats.length && !this.room.seats[slot]) {
+          this.room.seats[slot] = { type: 'bot', clientId: null, ...pickLocalUnusedBot(this.room.seats, slot), ready: true };
+        }
+      }
+      if (patch.fillBots) {
+        for (let i = 1; i < this.room.seats.length; i++) {
+          if (!this.room.seats[i]) {
+            this.room.seats[i] = { type: 'bot', clientId: null, ...pickLocalUnusedBot(this.room.seats, i), ready: true };
+          }
         }
       }
       if (patch.clearSeat !== undefined) {
         const slot = Number(patch.clearSeat);
-        if (slot >= 1 && slot < 4) this.room.seats[slot] = null;
+        if (slot >= 1 && slot < this.room.seats.length) this.room.seats[slot] = null;
       }
       if (patch.profile) {
         const me = this.room.seats[0];

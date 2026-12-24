@@ -4318,12 +4318,15 @@ export const DECK_MODES = {
   }
 };
 
-export function buildDeck(modeId = 'no_mercy_plus') {
+let globalCardUid = 1;
+
+export function buildDeck(modeId = 'no_mercy_plus', deckCopies = 1) {
   const deck = [];
-  let uid = 1;
+  const copiesMult = Math.max(1, Math.min(3, Number(deckCopies) || 1));
   const pushCard = (tpl, copies = 1) => {
-    for (let i = 0; i < copies; i++) {
-      deck.push({ ...tpl, uid: `c_${uid++}_${tpl.id}` });
+    const total = copies * copiesMult;
+    for (let i = 0; i < total; i++) {
+      deck.push({ ...tpl, uid: `c_${globalCardUid++}_${tpl.id}` });
     }
   };
 

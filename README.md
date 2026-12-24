@@ -5,12 +5,14 @@ Phiên bản web game **UNO Show 'Em No Mercy Plus** thiết kế theo phong cá
 ## Tính năng nổi bật
 
 - **Đồ họa Game Studio & Font Tiếng Việt Chuẩn 100%**:
-  - 4 bàn đấu vẽ tay riêng biệt (`Hỏa Diễm`, `Thảo Nguyên`, `Băng Đảo`, `Nham Thạch`), sảnh chờ coastal sky-lounge, 4 chân dung nhân vật 3D (`Bạn`, `Xiana`, `Hậu`, `RiSa`) và bộ icon vector game tùy biến (không dùng emoji hệ thống).
+  - 4 bàn đấu vẽ tay riêng biệt (`Hỏa Diễm`, `Thảo Nguyên`, `Băng Đảo`, `Nham Thạch`), sảnh chờ coastal sky-lounge, **8 chân dung nhân vật 3D** (`Bạn`, `Xiana`, `Hậu`, `RiSa`, `Kaito`, `Mina`, `Bảo`, `Linh`) và bộ icon vector game tùy biến (không dùng emoji hệ thống).
   - Bộ font tiếng Việt tự lưu cục bộ (`Rowdies`, `Baloo 2`, `Nunito`) nhúng trực tiếp giúp hiển thị dấu tiếng Việt sắc nét tuyệt đối trên Windows/macOS/Linux.
+- **Hỗ trợ 2 đến 8 Người Chơi (Đấu Nhanh & Phòng Sáng Tạo)**:
+  - Chơi bàn lớn từ **2, 3, 4, 5, 6, 7 đến 8 người** với bố cục vòng bàn động tự động chống chồng lấn, tự nhân đôi bộ bài cho bàn đông 5–8 người và 7 Bot AI tính cách riêng.
 - **Phòng Sáng Tạo (`PHÒNG SÁNG TẠO`) — Mời Bạn Bè & Tùy Chỉnh Luật**:
   - Tạo phòng nhận ngay **Mã Phòng 6 ký tự** và **Link Mời 1-click** (tự động nhận diện IP LAN khi chạy `npm run dev` để bạn bè cùng Wi-Fi vào chơi chung thời gian thực qua Server-Sent Events!).
-  - 4 ghế ngồi linh hoạt: chơi 2–4 người thật hoặc kết hợp thêm/xóa **Bot AI**, đổi tên, chọn nhân vật 3D và **Chat trực tiếp trong phòng**.
-  - Tùy chỉnh trọn bộ luật sáng tạo: chọn **Bản đồ**, **Bộ bài**, **Bài khởi đầu (5/7/10 lá)**, **Giới hạn Mercy KO (15/20/25/35/Tắt)**, **Cộng dồn (Chuẩn / Tự do / Tắt)**, **Luật Số 0 & 7**, **Sát thương Phép (x1 / x2 Điên Loạn)** và **Luật rút bài**.
+  - **Tối đa 8 ghế ngồi** linh hoạt: mời tới 7 bạn bè thật hoặc kết hợp thêm/xóa **Bot AI** (+ nút **Điền đủ Bot** 1 chạm), đổi tên, chọn 8 nhân vật 3D và **Chat trực tiếp trong phòng**.
+  - Tùy chỉnh trọn bộ luật sáng tạo: chọn **Số người tối đa (2–8)**, **Bản đồ**, **Bộ bài**, **Bài khởi đầu (5/7/10 lá)**, **Giới hạn Mercy KO (15/20/25/35/Tắt)**, **Cộng dồn (Chuẩn / Tự do / Tắt)**, **Luật Số 0 & 7**, **Sát thương Phép (x1 / x2 Điên Loạn)** và **Luật rút bài**.
 - **Thời Tiết Bối Cảnh 60fps & VFX Phép Theo Hệ Nguyên Tố Từng Map**:
   - **Băng Đảo (`Alpine`)**: Gió tuyết đa tầng, dải gió lạnh quét ngang, cực quang Bắc Cực, ánh đèn lồng lập lòe — bài phép tung đòn bằng tinh thể băng, sét băng giá và nứt băng mặt sân.
   - **Hỏa Diễm (`Classic`)**: Tàn lửa vàng bay lên, luồng đèn sân khấu xoay — bài phép bùng lửa, thiên thạch và vòng xoáy hỏa diễm.

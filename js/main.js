@@ -4,12 +4,14 @@
 // ============================================================================
 
 import { CARD_CATALOG, DECK_MODES, CARD_BACKS, cardArtHTML, getCardArtStyle } from './cards-data.js';
-import { UnoGameEngine, COLOR_NAMES_VI } from './engine.js';
+import { UnoGameEngine, COLOR_NAMES_VI, SEAT_LAYOUTS } from './engine.js';
 import { vfx } from './vfx.js';
 import { ambient } from './ambient.js';
 import { sfx } from './audio.js';
 import { ICONS } from './icons.js';
 import { CreativeRoomClient } from './room.js';
+
+const VALID_AVATARS = ['you', 'xiana', 'hau', 'risa', 'kaito', 'mina', 'bao', 'linh'];
 
 const COLOR_HEX = {
   red: '#e52521',
@@ -73,7 +75,7 @@ const ARENA_NAMES_VI = {
 };
 
 function avatarSpriteHTML(key = 'you', alt = '') {
-  const safe = ['you', 'xiana', 'hau', 'risa'].includes(key) ? key : 'you';
+  const safe = VALID_AVATARS.includes(key) ? key : 'you';
   return `<div class="avatar-sprite av-${safe}" role="img" aria-label="${alt.replace(/"/g, '&quot;')}"></div>`;
 }
 
@@ -93,7 +95,7 @@ function loadProfile() {
     const raw = JSON.parse(localStorage.getItem('uno_nomercy_profile') || '{}');
     return {
       name: typeof raw.name === 'string' && raw.name.trim() ? raw.name : 'Chủ Phòng',
-      avatar: ['you', 'xiana', 'hau', 'risa'].includes(raw.avatar) ? raw.avatar : 'you',
+      avatar: VALID_AVATARS.includes(raw.avatar) ? raw.avatar : 'you',
       coins: typeof raw.coins === 'number' ? raw.coins : 2500,
       trophies: typeof raw.trophies === 'number' ? raw.trophies : 0,
       wins: typeof raw.wins === 'number' ? raw.wins : 0
@@ -135,15 +137,10 @@ const remotePromptWaiters = new Map(); // promptId -> resolve(value)
 let promptSeq = 1;
 
 // ============================================================================
-// SEAT ROTATION & COORDINATE HELPERS (Works for both Host & Guest perspectives!)
+// SEAT ROTATION & COORDINATE HELPERS (Supports 2 to 8 Players — Host & Guest!)
 // ============================================================================
 function getSeatMapping(totalPlayers, viewerIdx) {
-  const layouts = {
-    2: ['bottom', 'top'],
-    3: ['bottom', 'left', 'right'],
-    4: ['bottom', 'left', 'top', 'right']
-  };
-  const slots = layouts[totalPlayers] || layouts[4];
+  const slots = SEAT_LAYOUTS[totalPlayers] || SEAT_LAYOUTS[8];
   const map = {};
   for (let offset = 0; offset < totalPlayers; offset++) {
     const pIdx = (viewerIdx + offset) % totalPlayers;
@@ -166,13 +163,10 @@ function getRectCenter(el) {
 function getPlayerSeatCenter(playerIdx) {
   const st = getActiveState();
   if (!st || !st.players.length) return { x: window.innerWidth / 2, y: window.innerHeight * 0.45 };
-  const seatMap = getSeatMapping(st.players.length, myViewerSeat);
-  const pos = seatMap[playerIdx];
-  if (pos === 'bottom') {
+  if (playerIdx === myViewerSeat) {
     return getRectCenter(document.getElementById('playerHand'));
   }
-  const elMap = { top: 'seatTop', left: 'seatLeft', right: 'seatRight' };
-  const seatEl = document.getElementById(elMap[pos]);
+  const seatEl = document.getElementById(`oppSeat_${playerIdx}`);
   const avatar = seatEl?.querySelector('.uno-avatar-frame') || seatEl;
   return getRectCenter(avatar);
 }
@@ -493,6 +487,7 @@ async function openCreativeRoomAsHost() {
       arena: lobbyConfig.arena,
       deckMode: lobbyConfig.deckMode,
       cardBack: lobbyConfig.cardBack,
+      maxPlayers: Math.max(2, Math.min(8, Number(lobbyConfig.playerCount) || 4)),
       mercyLimit: lobbyConfig.mercyLimit,
       drawRule: lobbyConfig.drawRule
     });
@@ -527,16 +522,17 @@ function renderCreativeRoom(room) {
 
   const statusEl = document.getElementById('creativeRoomStatus');
   if (roomClient.isLocalOnly) {
-    statusEl.textContent = 'Chế độ Phòng Sáng Tạo (Local) — Chạy "npm run dev" để mời bạn bè chơi online qua Link!';
+    statusEl.textContent = `Chế độ Phòng Sáng Tạo ${room.seats.length} người (Local) — Chạy "npm run dev" để mời bạn bè chơi online!`;
   } else {
     statusEl.textContent = isHost
-      ? `Bạn là Chủ Phòng (${room.code}) — Chia sẻ Link mời để bạn bè vào bàn đấu!`
+      ? `Bạn là Chủ Phòng (${room.code}) — Hỗ trợ tối đa 8 người! Chia sẻ Link mời để bạn bè vào bàn!`
       : `Đã tham gia phòng ${room.code} — Chờ Chủ Phòng bắt đầu trận đấu!`;
   }
 
-  // Render 4 Seats
+  // Render 2-8 Seats
   const seatsGrid = document.getElementById('creativeSeatsGrid');
   seatsGrid.innerHTML = '';
+  seatsGrid.classList.toggle('is-dense', room.seats.length > 4);
   room.seats.forEach((seat, idx) => {
     const card = document.createElement('div');
     if (seat) {
@@ -562,8 +558,8 @@ function renderCreativeRoom(room) {
       card.className = 'cr-seat-card is-empty';
       card.innerHTML = `
         <div class="cr-seat-meta">
-          <span class="cr-seat-name" style="opacity:0.7">Ghế #${idx + 1} đang trống</span>
-          <span class="cr-seat-role">Chờ bạn bè vào hoặc thêm Bot</span>
+          <span class="cr-seat-name" style="opacity:0.7">Ghế #${idx + 1} trống</span>
+          <span class="cr-seat-role">Chờ bạn bè hoặc thêm Bot</span>
         </div>
         ${isHost ? `<button type="button" class="mini-cyan-btn" data-addbot="${idx}">${ICONS.plus}<span>Bot</span></button>` : ''}
       `;
@@ -577,6 +573,14 @@ function renderCreativeRoom(room) {
     }
     seatsGrid.appendChild(card);
   });
+
+  // Render Seats Counter & Quick Fill Bots Button
+  const filledCount = room.seats.filter(Boolean).length;
+  const totalSlots = room.seats.length;
+  const counterEl = document.getElementById('crSeatsCounter');
+  if (counterEl) counterEl.textContent = `Ghế bàn đấu: ${filledCount} / ${totalSlots}`;
+  const fillBotsBtn = document.getElementById('btnFillBots');
+  if (fillBotsBtn) fillBotsBtn.classList.toggle('hidden', !isHost || filledCount >= totalSlots);
 
   // Render Live Chat
   const chatBox = document.getElementById('crChatMessages');
@@ -592,6 +596,7 @@ function renderCreativeRoom(room) {
   document.querySelectorAll('#crMapPicker .arena-thumb').forEach((el) => {
     el.classList.toggle('active', el.dataset.arena === cfg.arena);
   });
+  setSegActive('crMaxPlayersSeg', cfg.maxPlayers || totalSlots);
   setSegActive('crDeckModeSeg', cfg.deckMode);
   setSegActive('crStartCardsSeg', cfg.startCards);
   setSegActive('crMercySeg', cfg.mercyLimit);
@@ -601,7 +606,6 @@ function renderCreativeRoom(room) {
   setSegActive('crDrawRuleSeg', cfg.drawRule);
 
   // Sync Start Button
-  const filledCount = room.seats.filter(Boolean).length;
   const startBtn = document.getElementById('btnStartCreativeMatch');
   const hint = document.getElementById('crHostHint');
   if (isHost) {
@@ -609,10 +613,10 @@ function renderCreativeRoom(room) {
     startBtn.disabled = filledCount < 2;
     hint.textContent = filledCount < 2
       ? 'Cần tối thiểu 2 người chơi (hoặc bấm +Bot) để bắt đầu!'
-      : `Đã sẵn sàng ${filledCount}/4 ghế • Bản đồ: ${ARENA_NAMES_VI[cfg.arena] || cfg.arena}`;
+      : `Đã sẵn sàng ${filledCount}/${totalSlots} người • Bản đồ: ${ARENA_NAMES_VI[cfg.arena] || cfg.arena}`;
   } else {
     startBtn.classList.add('hidden');
-    hint.textContent = `Chờ Chủ Phòng nhấn Bắt Đầu... • Bản đồ: ${ARENA_NAMES_VI[cfg.arena] || cfg.arena}`;
+    hint.textContent = `Chờ Chủ Phòng nhấn Bắt Đầu... (${filledCount}/${totalSlots}) • ${ARENA_NAMES_VI[cfg.arena] || cfg.arena}`;
   }
 }
 
@@ -644,6 +648,12 @@ function wireCreativeRoomControls() {
   document.getElementById('btnJoinRoomByCode').addEventListener('click', () => {
     const code = document.getElementById('joinRoomCodeInput').value.trim();
     if (code) joinCreativeRoomByCode(code);
+  });
+
+  document.getElementById('btnFillBots').addEventListener('click', () => {
+    if (!roomClient.isHost) return;
+    sfx.click();
+    roomClient.updateRoom({ fillBots: true });
   });
 
   // Name & 3D Avatar live updates
@@ -697,6 +707,7 @@ function wireCreativeRoomControls() {
     });
   };
 
+  bindRuleSeg('crMaxPlayersSeg', 'maxPlayers', Number);
   bindRuleSeg('crDeckModeSeg', 'deckMode');
   bindRuleSeg('crStartCardsSeg', 'startCards', Number);
   bindRuleSeg('crMercySeg', 'mercyLimit', Number);
@@ -768,7 +779,10 @@ function enterGuestArena(snapshot) {
   isRoomMatch = true;
   isGuestMode = true;
   guestSnapshot = snapshot;
-  myViewerSeat = roomClient.mySeatIndex;
+  const matchedIdx = Array.isArray(snapshot.players)
+    ? snapshot.players.findIndex((p) => p.clientId && p.clientId === roomClient.clientId)
+    : -1;
+  myViewerSeat = matchedIdx >= 0 ? matchedIdx : roomClient.mySeatIndex;
   openArenaUI(snapshot.settings.arena, snapshot.settings.cardBack);
 }
 
@@ -837,6 +851,12 @@ function canViewerPlayCard(card, st) {
 function renderArena() {
   const st = getActiveState();
   if (!st || !st.players.length) return;
+
+  const gameScreenEl = document.getElementById('gameScreen');
+  if (gameScreenEl) {
+    gameScreenEl.dataset.players = String(st.players.length);
+    gameScreenEl.classList.toggle('dense-table', st.players.length >= 5);
+  }
 
   document.getElementById('mercyLimitBadge').textContent =
     st.settings.mercyLimit >= 900 ? 'TẮT' : String(st.settings.mercyLimit);
@@ -932,24 +952,24 @@ function renderDiscardPile(st) {
 }
 
 function renderOpponents(st) {
-  const seatIds = { top: 'seatTop', left: 'seatLeft', right: 'seatRight' };
-  Object.values(seatIds).forEach((id) => {
-    const el = document.getElementById(id);
-    if (el) {
-      el.innerHTML = '';
-      el.className = `opponent-seat seat-${id.replace('seat', '').toLowerCase()}`;
-    }
-  });
+  const layer = document.getElementById('opponentsLayer');
+  if (!layer) return;
+  layer.innerHTML = '';
 
+  const totalPlayers = st.players.length;
+  const isDense = totalPlayers >= 5;
   const mercyMax = st.settings.mercyLimit >= 900 ? 25 : st.settings.mercyLimit;
   const backImg = CARD_BACKS[st.settings.cardBack] || CARD_BACKS.Card_Back_Rainbow;
-  const seatMap = getSeatMapping(st.players.length, myViewerSeat);
+  const seatMap = getSeatMapping(totalPlayers, myViewerSeat);
 
   st.players.forEach((p) => {
     const pos = seatMap[p.index];
-    if (pos === 'bottom') return;
-    const seatEl = document.getElementById(seatIds[pos]);
-    if (!seatEl) return;
+    if (!pos || pos === 'bottom') return;
+
+    const seatEl = document.createElement('div');
+    seatEl.id = `oppSeat_${p.index}`;
+    seatEl.className = `opponent-seat seat-${pos}`;
+    seatEl.dataset.seat = pos;
 
     const isActive = st.active && st.currentPlayerIndex === p.index && !p.eliminated;
     const isTargetable = validTargetSet.has(p.index);
@@ -971,7 +991,8 @@ function renderOpponents(st) {
     if (p.faceUpTurns > 0) tags.push(`<span class="status-chip chip-peek">${ICONS.eye}</span>`);
 
     const showFaceUp = p.faceUpTurns > 0;
-    const displayCards = p.hand.slice(0, showFaceUp ? 8 : 10);
+    const maxFanCards = isDense ? (totalPlayers >= 7 ? (showFaceUp ? 5 : 6) : (showFaceUp ? 6 : 7)) : (showFaceUp ? 8 : 10);
+    const displayCards = p.hand.slice(0, maxFanCards);
     const fanHtml = displayCards.map((c) => `
       <div class="opp-mini-card ${showFaceUp ? 'face-up' : ''}">
         ${cardArtHTML(showFaceUp ? c.file : backImg)}
@@ -1006,6 +1027,7 @@ function renderOpponents(st) {
 
     seatEl.appendChild(box);
     if (!p.eliminated) seatEl.appendChild(fan);
+    layer.appendChild(seatEl);
   });
 }
 
@@ -1305,7 +1327,11 @@ function openRanksModal() {
   const entries = [
     { name: 'Xiana', avatar: 'xiana', lv: 'Lv.12', coins: 44443, isYou: false },
     { name: 'Hậu', avatar: 'hau', lv: 'Lv.15', coins: 39839, isYou: false },
+    { name: 'Kaito', avatar: 'kaito', lv: 'Lv.14', coins: 34210, isYou: false },
+    { name: 'Bảo', avatar: 'bao', lv: 'Lv.11', coins: 27950, isYou: false },
+    { name: 'Linh', avatar: 'linh', lv: 'Lv.13', coins: 24180, isYou: false },
     { name: 'RiSa', avatar: 'risa', lv: 'Lv.9', coins: 18520, isYou: false },
+    { name: 'Mina', avatar: 'mina', lv: 'Lv.8', coins: 14600, isYou: false },
     { name: `${profile.name} (YOU)`, avatar: profile.avatar, lv: `${profile.trophies} Cúp`, coins: profile.coins, isYou: true }
   ].sort((a, b) => b.coins - a.coins);
 

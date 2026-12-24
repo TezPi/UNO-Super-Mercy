@@ -30,10 +30,15 @@ const MIME_TYPES = {
 // REAL-TIME CREATIVE ROOM HUB (Zero external deps — Node HTTP + SSE!)
 // ============================================================================
 const rooms = new Map(); // code -> RoomState
+const VALID_AVATARS = ['you', 'xiana', 'hau', 'risa', 'kaito', 'mina', 'bao', 'linh'];
 const BOT_TEMPLATES = [
   { name: 'Xiana', avatar: 'xiana', vip: 'BOT' },
   { name: 'Hậu', avatar: 'hau', vip: 'BOT' },
-  { name: 'RiSa', avatar: 'risa', vip: 'BOT' }
+  { name: 'RiSa', avatar: 'risa', vip: 'BOT' },
+  { name: 'Kaito', avatar: 'kaito', vip: 'BOT' },
+  { name: 'Mina', avatar: 'mina', vip: 'BOT' },
+  { name: 'Bảo', avatar: 'bao', vip: 'BOT' },
+  { name: 'Linh', avatar: 'linh', vip: 'BOT' }
 ];
 
 function genRoomCode() {
@@ -63,6 +68,7 @@ function defaultConfig() {
     arena: 'fiery',
     deckMode: 'no_mercy_plus',
     cardBack: 'Card_Back_Rainbow',
+    maxPlayers: 4,         // 2 to 8 seats!
     startCards: 7,
     mercyLimit: 25,
     stackMode: 'standard', // 'standard' (>=), 'any' (any +), 'off'
@@ -70,6 +76,16 @@ function defaultConfig() {
     spellPowerMult: 1,     // 1 or 2
     drawRule: 'until_playable'
   };
+}
+
+function pickUnusedBot(seats, slot) {
+  const usedNames = new Set(seats.filter(Boolean).map((s) => s.name));
+  const usedAvs = new Set(seats.filter(Boolean).map((s) => s.avatar));
+  return (
+    BOT_TEMPLATES.find((b) => !usedNames.has(b.name) && !usedAvs.has(b.avatar)) ||
+    BOT_TEMPLATES.find((b) => !usedNames.has(b.name)) ||
+    BOT_TEMPLATES[(slot - 1) % BOT_TEMPLATES.length]
+  );
 }
 
 function sanitizeRoom(room) {
@@ -149,27 +165,27 @@ async function handleApi(req, res, urlObj) {
     return true;
   }
 
-  // POST /api/rooms — create a new Creative Room
+  // POST /api/rooms — create a new Creative Room (supports 2 to 8 players!)
   if (pathname === '/api/rooms' && method === 'POST') {
     const body = await readJsonBody(req);
     const code = genRoomCode();
     const clientId = genClientId();
     const hostName = String(body.name || 'Chủ Phòng').trim().slice(0, 18) || 'Chủ Phòng';
-    const hostAvatar = ['you', 'xiana', 'hau', 'risa'].includes(body.avatar) ? body.avatar : 'you';
+    const hostAvatar = VALID_AVATARS.includes(body.avatar) ? body.avatar : 'you';
     const cfg = { ...defaultConfig(), ...(body.config || {}) };
+    cfg.maxPlayers = Math.max(2, Math.min(8, Number(cfg.maxPlayers) || 4));
+
+    const seats = new Array(cfg.maxPlayers).fill(null);
+    seats[0] = { type: 'human', clientId, name: hostName, avatar: hostAvatar, vip: 'HOST', ready: true };
+    seats[1] = { type: 'bot', clientId: null, ...pickUnusedBot(seats, 1), ready: true };
 
     const room = {
       code,
       hostId: clientId,
       inGame: false,
       config: cfg,
-      seats: [
-        { type: 'human', clientId, name: hostName, avatar: hostAvatar, vip: 'HOST', ready: true },
-        { type: 'bot', clientId: null, ...BOT_TEMPLATES[0], ready: true },
-        null,
-        null
-      ],
-      chat: [{ sender: 'Hệ thống', text: `Phòng sáng tạo ${code} đã mở! Chia sẻ mã hoặc link để mời bạn bè.`, ts: Date.now() }],
+      seats,
+      chat: [{ sender: 'Hệ thống', text: `Phòng sáng tạo ${code} (${cfg.maxPlayers} ghế) đã mở! Chia sẻ mã hoặc link để mời bạn bè.`, ts: Date.now() }],
       clients: new Map(),
       updatedAt: Date.now()
     };
@@ -229,7 +245,7 @@ async function handleApi(req, res, urlObj) {
     }
     let seatIndex = room.seats.findIndex((s) => s === null);
     if (seatIndex === -1) {
-      // Replace last bot slot if all 4 slots are occupied by bots
+      // Replace last bot slot if all slots are occupied
       for (let i = room.seats.length - 1; i >= 1; i--) {
         if (room.seats[i] && room.seats[i].type === 'bot') {
           seatIndex = i;
@@ -238,15 +254,15 @@ async function handleApi(req, res, urlObj) {
       }
     }
     if (seatIndex === -1) {
-      sendJson(res, 409, { error: 'Phòng đã đủ 4 người chơi thật!' });
+      sendJson(res, 409, { error: `Phòng đã đủ ${room.seats.length} người chơi thật!` });
       return true;
     }
 
     const clientId = genClientId();
     const guestName = String(body.name || `Bạn ${seatIndex + 1}`).trim().slice(0, 18) || `Bạn ${seatIndex + 1}`;
     const usedAvatars = new Set(room.seats.filter(Boolean).map((s) => s.avatar));
-    const fallbackAv = ['xiana', 'hau', 'risa', 'you'].find((a) => !usedAvatars.has(a)) || 'xiana';
-    const avatar = ['you', 'xiana', 'hau', 'risa'].includes(body.avatar) ? body.avatar : fallbackAv;
+    const fallbackAv = VALID_AVATARS.find((a) => !usedAvatars.has(a)) || VALID_AVATARS[seatIndex % VALID_AVATARS.length];
+    const avatar = VALID_AVATARS.includes(body.avatar) ? body.avatar : fallbackAv;
 
     room.seats[seatIndex] = {
       type: 'human',
@@ -289,7 +305,7 @@ async function handleApi(req, res, urlObj) {
     return true;
   }
 
-  // POST /api/rooms/:code/update — Host updates config/bots/kick; player updates self profile
+  // POST /api/rooms/:code/update — Host updates config/maxPlayers/bots/kick; player updates self profile
   if (action === 'update' && method === 'POST') {
     const body = await readJsonBody(req);
     const cid = body.clientId;
@@ -297,6 +313,17 @@ async function handleApi(req, res, urlObj) {
 
     if (body.config && isHost) {
       room.config = { ...room.config, ...body.config };
+      if (body.config.maxPlayers !== undefined) {
+        const nextCap = Math.max(2, Math.min(8, Number(body.config.maxPlayers) || 4));
+        room.config.maxPlayers = nextCap;
+        while (room.seats.length < nextCap) room.seats.push(null);
+        while (room.seats.length > nextCap) {
+          const removed = room.seats.pop();
+          if (removed && removed.clientId) {
+            broadcastRoom(room, 'kicked', { clientId: removed.clientId });
+          }
+        }
+      }
     }
 
     if (typeof body.inGame === 'boolean' && isHost) {
@@ -305,16 +332,22 @@ async function handleApi(req, res, urlObj) {
 
     if (body.addBot !== undefined && isHost) {
       const slot = Number(body.addBot);
-      if (slot >= 1 && slot < 4 && room.seats[slot] === null) {
-        const used = new Set(room.seats.filter(Boolean).map((s) => s.avatar));
-        const tpl = BOT_TEMPLATES.find((b) => !used.has(b.avatar)) || BOT_TEMPLATES[(slot - 1) % BOT_TEMPLATES.length];
-        room.seats[slot] = { type: 'bot', clientId: null, ...tpl, ready: true };
+      if (slot >= 1 && slot < room.seats.length && room.seats[slot] === null) {
+        room.seats[slot] = { type: 'bot', clientId: null, ...pickUnusedBot(room.seats, slot), ready: true };
+      }
+    }
+
+    if (body.fillBots && isHost) {
+      for (let i = 1; i < room.seats.length; i++) {
+        if (room.seats[i] === null) {
+          room.seats[i] = { type: 'bot', clientId: null, ...pickUnusedBot(room.seats, i), ready: true };
+        }
       }
     }
 
     if (body.clearSeat !== undefined && isHost) {
       const slot = Number(body.clearSeat);
-      if (slot >= 1 && slot < 4 && room.seats[slot]) {
+      if (slot >= 1 && slot < room.seats.length && room.seats[slot]) {
         const kickedId = room.seats[slot].clientId;
         room.seats[slot] = null;
         if (kickedId) broadcastRoom(room, 'kicked', { clientId: kickedId });
@@ -325,7 +358,7 @@ async function handleApi(req, res, urlObj) {
       const seat = room.seats.find((s) => s && s.clientId === cid);
       if (seat) {
         if (body.profile.name) seat.name = String(body.profile.name).trim().slice(0, 18) || seat.name;
-        if (['you', 'xiana', 'hau', 'risa'].includes(body.profile.avatar)) seat.avatar = body.profile.avatar;
+        if (VALID_AVATARS.includes(body.profile.avatar)) seat.avatar = body.profile.avatar;
         if (typeof body.profile.ready === 'boolean') seat.ready = body.profile.ready;
       }
     }
