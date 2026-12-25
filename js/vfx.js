@@ -14,6 +14,10 @@ const COLOR_HEX = {
   blue: '#1e90ff',
   yellow: '#ffe033',
   green: '#22d150',
+  pink: '#ff2e97',
+  teal: '#00e5c3',
+  orange: '#ff7b00',
+  purple: '#a855f7',
   wild: '#ffd83b'
 };
 
@@ -951,7 +955,8 @@ class VFXEngine {
 
       case 'cataclysm':
       case 'sudden_death':
-      case 'apocalypse': {
+      case 'apocalypse':
+      case 'apocalypse_nuke': {
         // FULL-SCREEN CINEMATIC ULTIMATE!
         sfx.drawAttack(card.param || 25);
         ambient.triggerWeatherSurge(1.5);
@@ -978,7 +983,8 @@ class VFXEngine {
           this.spawnCracks(ix, iy, theme.crackColor, 10, 195, 5.5, 68);
           this.spawnShockwave(ix, iy, theme.danger);
           setTimeout(() => this.spawnShockwave(ix, iy, theme.secondary), 110);
-          this.spawnStamp(ix, iy, `+${card.param}!`, '#ff2d55', 'rgba(255,45,85,0.98)');
+          if (card.param) this.spawnStamp(ix, iy, `+${card.param}!`, '#ff2d55', 'rgba(255,45,85,0.98)');
+          else this.spawnStamp(ix, iy, 'BOOM!', '#ff2d55', 'rgba(255,45,85,0.98)');
           this.burstParticles(ix, iy, 80, [theme.danger, ...theme.palette], { speed: 19, size: 9 });
         });
         this.spawnBanner(
@@ -989,6 +995,7 @@ class VFXEngine {
       }
 
       case 'sniper_attack':
+      case 'sniper_light':
       case 'sniper_heavy':
       case 'sniper_skip':
       case 'sniper_cleanse': {
@@ -1015,7 +1022,7 @@ class VFXEngine {
           this.spawnSlash(targetPt.x, targetPt.y, col, 90, -0.5, 14, 24);
           this.spawnCracks(targetPt.x, targetPt.y, col, 7, 135);
           this.spawnShockwave(targetPt.x, targetPt.y, col);
-          const lbl = vfx === 'sniper_skip' ? 'KHÓA MỤC TIÊU!' : isCleanse ? `-${card.param} LÁ!` : `+${card.param}!`;
+          const lbl = vfx === 'sniper_skip' ? 'KHÓA MỤC TIÊU!' : isCleanse ? `-${card.param} LÁ!` : card.param ? `+${card.param}!` : 'KHÓA ĐÍCH!';
           this.spawnStamp(targetPt.x, targetPt.y, lbl, col);
           this.burstParticles(targetPt.x, targetPt.y, 48, [col, ...theme.palette], { speed: 15, size: 7.5 });
         }, 300);
@@ -1024,6 +1031,7 @@ class VFXEngine {
       }
 
       case 'aoe_storm':
+      case 'storm_all':
       case 'aoe_cataclysm': {
         const mega = vfx === 'aoe_cataclysm';
         sfx.drawAttack(card.param || 10);
@@ -1233,6 +1241,14 @@ class VFXEngine {
         break;
       }
 
+      case 'color_prism': {
+        sfx.cleanse();
+        this.spawnVortex(cx, cy, 170, cardAccent, theme.secondary, { life: 42, speed: 0.14 });
+        this.spawnShockwave(cx, cy, cardAccent);
+        this.burstParticles(cx, cy, 36, [cardAccent, '#ff3b30', '#1e90ff', '#ffe033', '#22d150', '#ff2e97', '#00e5c3'], { speed: 12, shape: 'star' });
+        break;
+      }
+
       case 'dual_color': {
         sfx.cleanse();
         this.spawnVortex(cx, cy, 210, '#ffe033', '#00e5ff', { life: 58, speed: 0.14 });
@@ -1245,6 +1261,7 @@ class VFXEngine {
       case 'roulette':
       case 'roulette_mega':
       case 'decree':
+      case 'decree_burst':
       default: {
         sfx.cleanse();
         ambient.triggerWeatherSurge(0.8);

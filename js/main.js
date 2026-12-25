@@ -3,7 +3,17 @@
 // Connects UnoGameEngine, VFXEngine, MapAmbientEngine, CreativeRoomClient
 // ============================================================================
 
-import { CARD_CATALOG, DECK_MODES, CARD_BACKS, cardArtHTML, getCardArtStyle } from './cards-data.js';
+import {
+  CARD_CATALOG,
+  ALL_CARDS_CATALOG,
+  DECK_MODES,
+  EXPANSION_MODES,
+  CARD_BACKS,
+  DARK_COLORS,
+  LIGHT_COLORS,
+  cardArtHTML,
+  getCardArtStyle
+} from './cards-data.js';
 import { UnoGameEngine, COLOR_NAMES_VI, SEAT_LAYOUTS } from './engine.js';
 import { vfx } from './vfx.js';
 import { ambient } from './ambient.js';
@@ -17,54 +27,94 @@ const COLOR_HEX = {
   red: '#e52521',
   yellow: '#f7c200',
   blue: '#1677ff',
-  green: '#1db942'
+  green: '#1db942',
+  pink: '#ff2e97',
+  teal: '#00d9b8',
+  orange: '#ff7b00',
+  purple: '#a855f7'
 };
 
 const COLOR_GLOW = {
   red: 'rgba(255, 59, 48, 0.36)',
   yellow: 'rgba(255, 224, 51, 0.42)',
   blue: 'rgba(22, 119, 255, 0.38)',
-  green: 'rgba(34, 209, 80, 0.38)'
+  green: 'rgba(34, 209, 80, 0.38)',
+  pink: 'rgba(255, 46, 151, 0.42)',
+  teal: 'rgba(0, 229, 195, 0.38)',
+  orange: 'rgba(255, 123, 0, 0.42)',
+  purple: 'rgba(168, 85, 247, 0.42)'
+};
+
+const COLOR_WHEEL_LABELS = {
+  red: 'ĐỎ',
+  yellow: 'VÀNG',
+  blue: 'DƯƠNG',
+  green: 'LÁ',
+  pink: 'HỒNG',
+  orange: 'CAM',
+  teal: 'NGỌC',
+  purple: 'TÍM'
 };
 
 const MODE_CARDS_META = [
   {
     id: 'no_mercy_plus',
+    group: 'mercy',
     cls: 'mc-plus',
     title: 'NO MERCY PLUS',
     mult: 'x20',
     reward: '+1,200',
     backCard: 'assets/cards/121_Wild_Mirror_Reflect.webp',
-    frontCard: 'assets/cards/141_Wild_Draw_25_Sudden_Death.webp'
+    frontCard: 'assets/cards/141_Wild_Draw_25_Sudden_Death.webp',
+    defaults: { mercyLimit: 25, drawRule: 'until_playable', stackMode: 'standard', enableZeroSeven: true, cardBack: 'Card_Back_Rainbow' }
   },
   {
     id: 'wild_madness',
+    group: 'mercy',
     cls: 'mc-chaos',
     title: 'SPELL MADNESS',
     mult: 'x10',
     reward: '+800',
     backCard: 'assets/cards/167_Wild_Freeze_Turn.webp',
-    frontCard: 'assets/cards/211_Wild_Target_Draw_50.webp'
+    frontCard: 'assets/cards/211_Wild_Target_Draw_50.webp',
+    defaults: { mercyLimit: 25, drawRule: 'until_playable', stackMode: 'standard', enableZeroSeven: true, cardBack: 'Card_Back_Rainbow' }
   },
   {
     id: 'scifi_neon',
+    group: 'mercy',
     cls: 'mc-scifi',
     title: 'SCI-FI NEON',
     mult: 'x8',
     reward: '+600',
     backCard: 'assets/cards/110_SciFi_Blue_Draw_4.webp',
-    frontCard: 'assets/cards/94_SciFi_Red_Draw_4.webp'
+    frontCard: 'assets/cards/94_SciFi_Red_Draw_4.webp',
+    defaults: { mercyLimit: 25, drawRule: 'until_playable', stackMode: 'standard', enableZeroSeven: true, cardBack: 'Card_Back_Rainbow' }
   },
   {
     id: 'no_mercy_classic',
+    group: 'mercy',
     cls: 'mc-classic',
     title: 'CLASSIC MERCY',
     mult: 'x2',
     reward: '+300',
     backCard: 'assets/cards/65_Wild_Reverse_Draw_4.webp',
-    frontCard: 'assets/cards/67_Wild_Draw_10.webp'
-  }
+    frontCard: 'assets/cards/67_Wild_Draw_10.webp',
+    defaults: { mercyLimit: 25, drawRule: 'until_playable', stackMode: 'standard', enableZeroSeven: true, cardBack: 'Card_Back_Red' }
+  },
+  ...Object.values(EXPANSION_MODES).map((m) => ({
+    id: m.id,
+    group: m.group,
+    cls: m.cls,
+    title: m.title,
+    mult: m.mult,
+    reward: m.reward,
+    backCard: m.backCard,
+    frontCard: m.frontCard,
+    defaults: m.defaults || {}
+  }))
 ];
+
+const MODE_META_BY_ID = Object.fromEntries(MODE_CARDS_META.map((m) => [m.id, m]));
 
 const ARENAS = ['fiery', 'emerald', 'alpine', 'obsidian'];
 const ARENA_NAMES_VI = {
@@ -122,11 +172,20 @@ const lobbyConfig = {
   mercyLimit: 25
 };
 
+let activeLobbyCategory = 'all';
 let timerInterval = null;
 let matchSeconds = 0;
 let pendingTargetResolver = null;
 let validTargetSet = new Set();
 let lastDiscardCount = 0;
+
+// Expansion Mode Interactive UI State
+let flexArmed = false;
+let selectedTriplePileIdx = 0;
+let selectedDosCardUids = [];
+let tripleTurnCountdown = 12;
+let tripleTurnTimer = null;
+let tripleTurnStamp = '';
 
 // Multiplayer / Guest State
 let isRoomMatch = false;
@@ -136,14 +195,19 @@ let myViewerSeat = 0;     // Seat index rendered at the bottom of THIS browser
 let activeGuestMatchId = null;
 let lastGuestStateSeq = 0;
 let guestRecoveryTimer = null;
-const remotePromptWaiters = new Map(); // promptId -> resolve(value)
+let guestActionLockUntil = 0;
+let guestHeartbeatTick = 0;
+const remotePromptWaiters = new Map(); // promptId -> { resolve, timer }
+const handledPromptIds = new Set();
+let activeRemotePromptId = null;
+let cancelActivePromptUI = null;
 let promptSeq = 1;
 
 // ============================================================================
-// SEAT ROTATION & COORDINATE HELPERS (Supports 2 to 8 Players — Host & Guest!)
+// SEAT ROTATION & COORDINATE HELPERS (Supports 2 to 12 Players — Host & Guest!)
 // ============================================================================
 function getSeatMapping(totalPlayers, viewerIdx) {
-  const slots = SEAT_LAYOUTS[totalPlayers] || SEAT_LAYOUTS[8];
+  const slots = SEAT_LAYOUTS[totalPlayers] || SEAT_LAYOUTS[12];
   const map = {};
   for (let offset = 0; offset < totalPlayers; offset++) {
     const pIdx = (viewerIdx + offset) % totalPlayers;
@@ -174,12 +238,89 @@ function getPlayerSeatCenter(playerIdx) {
   return getRectCenter(avatar);
 }
 
-function getDiscardCenter() { return getRectCenter(document.getElementById('discardPile')); }
-function getDrawPileCenter() { return getRectCenter(document.getElementById('drawPileBtn')); }
+function getDiscardCenter() {
+  const st = getActiveState();
+  if (st?.modeFlags?.isTriplePlay) {
+    const pod = document.querySelector(`#triplePilesContainer .triple-pile-pod[data-pile="${st.activeTriplePileIdx ?? 0}"]`);
+    if (pod) return getRectCenter(pod);
+  }
+  if (st?.modeFlags?.isDos) {
+    const row = document.getElementById('dosCenterRowEl');
+    if (row) return getRectCenter(row);
+  }
+  return getRectCenter(document.getElementById('discardPile'));
+}
+
+function getDrawPileCenter() {
+  const st = getActiveState();
+  if (st?.modeFlags?.isAttack) {
+    const btn = document.getElementById('btnFireLauncher');
+    if (btn) return getRectCenter(btn);
+  }
+  return getRectCenter(document.getElementById('drawPileBtn'));
+}
 
 // ============================================================================
-// CREATIVE ROOM MULTIPLAYER CLIENT
+// CREATIVE ROOM MULTIPLAYER CLIENT & REMOTE PROMPT RESILIENCE
 // ============================================================================
+function clearAllRemotePromptWaiters() {
+  for (const [pid, entry] of remotePromptWaiters.entries()) {
+    clearTimeout(entry.timer);
+    remotePromptWaiters.delete(pid);
+    try { entry.resolve(null); } catch {}
+  }
+}
+
+function cancelAllPromptModals() {
+  if (typeof cancelActivePromptUI === 'function') {
+    const fn = cancelActivePromptUI;
+    cancelActivePromptUI = null;
+    try { fn(); } catch {}
+  }
+  cancelTargetSelection();
+  ['colorPickerModal', 'customRuleModal', 'dareChallengeModal'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.classList.add('hidden');
+  });
+}
+
+function isPromptForMe(payload) {
+  if (!payload || !payload.promptId) return false;
+  if (payload.targetClientId && roomClient.clientId) {
+    return payload.targetClientId === roomClient.clientId;
+  }
+  return Number(payload.seatIndex) === myViewerSeat;
+}
+
+async function handleRemotePrompt(payload) {
+  if (!roomClient.room || roomClient.isHost) return;
+  if (!isPromptForMe(payload)) return;
+  if (handledPromptIds.has(payload.promptId)) return;
+  if (activeGuestMatchId && payload.matchId && payload.matchId !== activeGuestMatchId) return;
+
+  handledPromptIds.add(payload.promptId);
+  if (handledPromptIds.size > 80) {
+    const first = handledPromptIds.values().next().value;
+    handledPromptIds.delete(first);
+  }
+  activeRemotePromptId = payload.promptId;
+
+  let value = null;
+  try {
+    if (payload.kind === 'color') value = await showColorPickerModal(payload.promptText, false, payload.palette);
+    else if (payload.kind === 'dual_color') value = await showColorPickerModal('Chọn 2 MÀU cùng lúc!', true, payload.palette);
+    else if (payload.kind === 'target') value = await enterTargetSelectionMode(payload.promptText, payload.candidates);
+    else if (payload.kind === 'decree') value = await showCustomDecreeModal(payload.decrees);
+    else if (payload.kind === 'dare') value = await showDareChallengeModal(payload.dare, payload.penalty, payload.casterName);
+  } finally {
+    if (activeRemotePromptId === payload.promptId) activeRemotePromptId = null;
+  }
+
+  // If the prompt was cancelled (e.g. timed out or returned to lobby), skip sending null reply
+  if (value === null || value === undefined || !isGuestMode) return;
+  await roomClient.relay('remote_prompt_reply', { promptId: payload.promptId, value });
+}
+
 function applyGuestGameState(payload) {
   if (!payload || !Array.isArray(payload.players) || payload.players.length === 0) return;
   const incomingMatchId = payload.matchId || null;
@@ -188,6 +329,8 @@ function applyGuestGameState(payload) {
   if (isNewMatch) {
     clearTimeout(guestRecoveryTimer);
     guestRecoveryTimer = null;
+    handledPromptIds.clear();
+    activeRemotePromptId = null;
     enterGuestArena(payload);
   } else {
     const seq = Number(payload.stateSeq) || 0;
@@ -195,6 +338,7 @@ function applyGuestGameState(payload) {
     if (seq > 0) lastGuestStateSeq = seq;
     guestSnapshot = payload;
   }
+  guestActionLockUntil = 0;
   renderArena();
 }
 
@@ -204,6 +348,7 @@ async function pullGuestIntoLiveMatchIfNeeded(room, attempt = 0) {
     const res = await roomClient.fetchGameState();
     if (res && res.state && res.state.players && res.state.players.length) {
       applyGuestGameState(res.state);
+      if (res.pendingPrompt) handleRemotePrompt(res.pendingPrompt);
       return;
     }
     // Host might still be initializing the deck — retry briefly so Guest NEVER stays stuck in lobby!
@@ -225,6 +370,7 @@ const roomClient = new CreativeRoomClient({
   onKicked: () => {
     clearTimeout(guestRecoveryTimer);
     guestRecoveryTimer = null;
+    cancelAllPromptModals();
     isRoomMatch = false;
     isGuestMode = false;
     activeGuestMatchId = null;
@@ -238,17 +384,19 @@ const roomClient = new CreativeRoomClient({
     if (roomClient.room && roomClient.isHost && isRoomMatch) {
       if (type === 'player_action') {
         const seatIdx = Number(payload.seatIndex);
-        if (payload.action === 'play') await engine.humanPlayCard(payload.cardUid, null, seatIdx);
+        if (payload.action === 'play') await engine.humanPlayCard(payload.cardUid, null, seatIdx, payload.opts || {});
+        else if (payload.action === 'dos_match') await engine.humanPlayDosMatch(payload.cardUids, Number(payload.centerIdx) || 0, seatIdx);
         else if (payload.action === 'draw') await engine.humanDrawClick(seatIdx);
         else if (payload.action === 'penalty') await engine.humanAcceptPenalty(seatIdx);
         else if (payload.action === 'uno') engine.humanCallUno(seatIdx);
         else if (payload.action === 'catch') await engine.humanCatchBotUno();
         else if (payload.action === 'sort') engine.sortHumanHand(seatIdx);
       } else if (type === 'remote_prompt_reply') {
-        const waiter = remotePromptWaiters.get(payload.promptId);
-        if (waiter) {
+        const entry = remotePromptWaiters.get(payload.promptId);
+        if (entry) {
+          clearTimeout(entry.timer);
           remotePromptWaiters.delete(payload.promptId);
-          waiter(payload.value);
+          entry.resolve(payload.value);
         }
       }
       return;
@@ -265,17 +413,21 @@ const roomClient = new CreativeRoomClient({
         if (el) el.textContent = payload.text || '';
       } else if (type === 'vfx_event') {
         if (isGuestMode) replayNetworkVFX(payload);
-      } else if (type === 'remote_prompt' && payload.seatIndex === myViewerSeat) {
-        let value = null;
-        if (payload.kind === 'color') value = await showColorPickerModal(payload.promptText, false);
-        else if (payload.kind === 'dual_color') value = await showColorPickerModal('Chọn 2 MÀU cùng lúc!', true);
-        else if (payload.kind === 'target') value = await enterTargetSelectionMode(payload.promptText, payload.candidates);
-        else if (payload.kind === 'decree') value = await showCustomDecreeModal(payload.decrees);
-        roomClient.relay('remote_prompt_reply', { promptId: payload.promptId, value });
+      } else if (type === 'remote_prompt') {
+        handleRemotePrompt(payload);
+      } else if (type === 'remote_prompt_cancel') {
+        if (activeRemotePromptId && (!payload?.promptId || payload.promptId === activeRemotePromptId)) {
+          activeRemotePromptId = null;
+          cancelAllPromptModals();
+        }
       } else if (type === 'game_over') {
+        activeRemotePromptId = null;
+        cancelAllPromptModals();
+        const myTeamId = guestSnapshot?.players?.[myViewerSeat]?.teamId ?? null;
+        const isTeamWin = payload.winnerTeamId !== null && payload.winnerTeamId !== undefined && myTeamId === payload.winnerTeamId;
         showGameOverModal({
           ...payload,
-          isHumanWin: payload.winnerIndex === myViewerSeat
+          isHumanWin: isTeamWin || payload.winnerIndex === myViewerSeat
         });
       }
     }
@@ -294,17 +446,107 @@ function broadcastVfxIfHost(vfxPayload) {
   }
 }
 
+function getPromptFallbackValue(seatIndex, kind, extra = {}) {
+  const caster = engine.players[seatIndex];
+  if (kind === 'color') return caster ? engine.aiChooseBestColor(caster) : (engine.getActivePalette()[0] || 'red');
+  if (kind === 'dual_color') return caster ? engine.aiChooseDualColor(caster) : engine.getActivePalette().slice(0, 2);
+  if (kind === 'target') return Array.isArray(extra.candidates) && extra.candidates.length ? extra.candidates[0] : 0;
+  if (kind === 'decree') return Array.isArray(extra.decrees) && extra.decrees.length ? extra.decrees[0] : null;
+  if (kind === 'dare') return false;
+  return null;
+}
+
 function requestRemotePrompt(seatIndex, kind, extra = {}) {
   return new Promise((resolve) => {
     const promptId = `p_${promptSeq++}_${Date.now()}`;
-    remotePromptWaiters.set(promptId, resolve);
-    roomClient.relay('remote_prompt', { promptId, seatIndex, kind, ...extra });
+    const caster = engine.players[seatIndex];
+    const targetClientId = caster?.clientId || null;
+    const waitAction = kind === 'target' ? 'chọn mục tiêu' : kind === 'decree' ? 'chọn Sắc Lệnh' : kind === 'dare' ? 'trả lời Thử Thách Dare!' : 'chọn màu';
+    const waitMsg = `Đang chờ ${caster?.name || 'người chơi'} ${waitAction}...`;
+    const tickerEl = document.getElementById('actionTicker');
+    if (tickerEl) tickerEl.textContent = waitMsg;
+    if (isRoomMatch && roomClient.isHost && !roomClient.isLocalOnly) {
+      roomClient.relay('ticker_msg', { text: waitMsg });
+    }
+
+    // Safety timeout (35s): if a remote guest disconnects or drops tab, auto-pick so the match NEVER freezes!
+    const timer = setTimeout(() => {
+      if (!remotePromptWaiters.has(promptId)) return;
+      remotePromptWaiters.delete(promptId);
+      const fallback = getPromptFallbackValue(seatIndex, kind, extra);
+      roomClient.relay('remote_prompt_cancel', { promptId });
+      const msg = `${caster?.name || 'Người chơi'} quá thời gian ${waitAction} — hệ thống tự động chọn giúp!`;
+      if (tickerEl) tickerEl.textContent = msg;
+      roomClient.relay('ticker_msg', { text: msg });
+      resolve(fallback);
+    }, 35000);
+
+    remotePromptWaiters.set(promptId, { resolve, timer });
+    roomClient.relay('remote_prompt', {
+      promptId,
+      matchId: engine.matchId,
+      seatIndex,
+      targetClientId,
+      kind,
+      ...extra
+    });
   });
+}
+
+function playFlipSideAnimation(targetSide) {
+  const gs = document.getElementById('gameScreen');
+  if (!gs) return;
+  sfx.chaos();
+  gs.classList.remove('flip-transition');
+  void gs.offsetWidth;
+  gs.classList.add('flip-transition');
+  gs.classList.toggle('is-flip-dark', targetSide === 'dark');
+  const cx = window.innerWidth / 2;
+  const cy = window.innerHeight * 0.45;
+  vfx.spawnShockwave(cx, cy, targetSide === 'dark' ? '#ff2e97' : '#ffe033');
+  vfx.spawnBanner(
+    targetSide === 'dark' ? 'LẬT SANG MẶT TỐI!' : 'TRỞ VỀ MẶT SÁNG!',
+    targetSide === 'dark' ? 'Hồng Neon • Ngọc Lam • Cam • Tím — +5 & Cấm Cả Bàn!' : 'Toàn bộ bàn đấu đã trở lại Mặt Sáng!',
+    targetSide === 'dark' ? '#ff2e97' : '#ffe033'
+  );
+  setTimeout(() => gs.classList.remove('flip-transition'), 700);
+}
+
+async function playLauncherAnimation(victimIdx, victimName, shotCount, pressNum, maxPresses) {
+  const btn = document.getElementById('btnFireLauncher');
+  const badge = document.getElementById('attackLauncherStatus');
+  if (btn) {
+    btn.classList.remove('is-firing');
+    void btn.offsetWidth;
+    btn.classList.add('is-firing');
+  }
+  if (shotCount === 0) {
+    sfx.click();
+    if (badge) badge.textContent = `CẠCH! 0 LÁ (${pressNum}/${maxPresses})`;
+    const pt = getDrawPileCenter();
+    vfx.spawnStamp(pt.x, pt.y - 30, 'CẠCH! 0 LÁ!', '#22d150', 'rgba(34,209,80,0.95)');
+  } else {
+    sfx.drawAttack(shotCount);
+    if (badge) badge.textContent = `BẮN +${shotCount} LÁ!`;
+    vfx.shake(shotCount >= 6 ? 'heavy' : 'light');
+    const fromPt = getDrawPileCenter();
+    const toPt = getPlayerSeatCenter(victimIdx);
+    const st = getActiveState();
+    const backImg = CARD_BACKS[st?.settings?.cardBack] || CARD_BACKS.Card_Back_Rainbow;
+    vfx.flyDrawBarrage(fromPt, toPt, backImg, Math.min(shotCount, 8));
+    vfx.spawnStamp(toPt.x, toPt.y, `BẮN +${shotCount}!`, '#ff3b30', 'rgba(255,59,48,0.95)');
+  }
+  await new Promise((r) => setTimeout(r, 420));
+  if (btn) btn.classList.remove('is-firing');
 }
 
 function replayNetworkVFX(p) {
   const st = getActiveState();
-  const backImg = CARD_BACKS[st?.settings?.cardBack] || CARD_BACKS.Card_Back_Rainbow;
+  const backImg = st?.flipSide === 'dark'
+    ? CARD_BACKS.Card_Back_Flip_Dark
+    : st?.modeFlags?.isDos
+      ? CARD_BACKS.Card_Back_DOS
+      : (CARD_BACKS[st?.settings?.cardBack] || CARD_BACKS.Card_Back_Rainbow);
   if (p.kind === 'play_flight') {
     sfx.cardPlay();
     vfx.flyCard(getPlayerSeatCenter(p.playerIdx), getDiscardCenter(), p.card.file, { duration: 330, spin: p.card.rot || 0, scaleStart: 0.75, scaleEnd: 1.04 });
@@ -327,6 +569,10 @@ function replayNetworkVFX(p) {
     vfx.playMercyKO(getPlayerSeatCenter(p.playerIdx), p.name);
   } else if (p.kind === 'roulette') {
     playRouletteModal(p.victimName, p.targetColor, p.drawnCards, p.title);
+  } else if (p.kind === 'flip_side') {
+    playFlipSideAnimation(p.targetSide);
+  } else if (p.kind === 'launcher_fire') {
+    playLauncherAnimation(p.victimIdx, p.victimName, p.shotCount, p.pressNum, p.maxPresses);
   }
 }
 
@@ -410,14 +656,34 @@ const engine = new UnoGameEngine({
     vfx.playMercyKO(getPlayerSeatCenter(playerIdx), name);
   },
 
-  onPickColor: (promptText, caster) => {
-    if (caster && caster.isRemote) return requestRemotePrompt(caster.index, 'color', { promptText });
-    return showColorPickerModal(promptText, false);
+  onFlipSide: (targetSide) => {
+    broadcastVfxIfHost({ kind: 'flip_side', targetSide });
+    playFlipSideAnimation(targetSide);
+  },
+
+  onLauncherFire: (victimIdx, victimName, shotCount, pressNum, maxPresses) => {
+    broadcastVfxIfHost({ kind: 'launcher_fire', victimIdx, victimName, shotCount, pressNum, maxPresses });
+    return playLauncherAnimation(victimIdx, victimName, shotCount, pressNum, maxPresses);
+  },
+
+  onDareChallenge: (victim, dare, penalty, caster) => {
+    const casterName = caster?.name || 'Đối thủ';
+    if (victim && victim.isRemote) {
+      return requestRemotePrompt(victim.index, 'dare', { dare, penalty, casterName });
+    }
+    return showDareChallengeModal(dare, penalty, casterName);
+  },
+
+  onPickColor: (promptText, caster, activePalette) => {
+    const pal = Array.isArray(activePalette) && activePalette.length === 4 ? activePalette : engine.getActivePalette();
+    if (caster && caster.isRemote) return requestRemotePrompt(caster.index, 'color', { promptText, palette: pal });
+    return showColorPickerModal(promptText, false, pal);
   },
 
   onPickDualColor: (caster) => {
-    if (caster && caster.isRemote) return requestRemotePrompt(caster.index, 'dual_color');
-    return showColorPickerModal('Chọn 2 MÀU cùng lúc (Song Màu Âm Dương)!', true);
+    const pal = engine.getActivePalette();
+    if (caster && caster.isRemote) return requestRemotePrompt(caster.index, 'dual_color', { palette: pal });
+    return showColorPickerModal('Chọn 2 MÀU cùng lúc (Song Màu Âm Dương)!', true, pal);
   },
 
   onPickTarget: (promptText, candidateIndices, caster) => {
@@ -436,6 +702,9 @@ const engine = new UnoGameEngine({
   },
 
   onGameOver: (result) => {
+    stopTripleTurnTimer();
+    clearAllRemotePromptWaiters();
+    cancelAllPromptModals();
     if (isRoomMatch && roomClient.isHost && !roomClient.isLocalOnly) {
       roomClient.updateRoom({ inGame: false });
       roomClient.relay('game_over', { ...result, winnerIndex: result.winner.index });
@@ -445,15 +714,56 @@ const engine = new UnoGameEngine({
 });
 
 // ============================================================================
-// LOBBY RENDERING & EVENTS
+// LOBBY RENDERING & EVENTS (All 14 Official UNO & DOS Modes)
 // ============================================================================
-function initLobby() {
-  saveProfile();
+function applyModeDefaultsToLobby(modeId) {
+  const meta = MODE_META_BY_ID[modeId];
+  const defs = meta?.defaults || {};
+  if (defs.mercyLimit !== undefined) {
+    lobbyConfig.mercyLimit = defs.mercyLimit;
+    setSegActive('mercyLimitSeg', defs.mercyLimit);
+  }
+  if (defs.drawRule) {
+    lobbyConfig.drawRule = defs.drawRule;
+    setSegActive('drawRuleSeg', defs.drawRule);
+  }
+  if (defs.cardBack) {
+    lobbyConfig.cardBack = defs.cardBack;
+    setSegActive('cardBackSeg', defs.cardBack);
+  } else if (lobbyConfig.cardBack === 'Card_Back_DOS') {
+    lobbyConfig.cardBack = 'Card_Back_Rainbow';
+    setSegActive('cardBackSeg', 'Card_Back_Rainbow');
+  }
+  if (defs.playerCount) {
+    const cur = Number(lobbyConfig.playerCount) || 4;
+    const shouldOverride = modeId === 'uno_party'
+      ? cur < 6
+      : modeId === 'uno_teams'
+        ? (cur < 4 || cur % 2 !== 0)
+        : false;
+    if (shouldOverride) {
+      lobbyConfig.playerCount = defs.playerCount;
+      setSegActive('playerCountSeg', defs.playerCount);
+    }
+  }
+}
+
+function renderLobbyModeCards() {
   const modeList = document.getElementById('deckModeList');
+  if (!modeList) return;
   modeList.innerHTML = '';
 
-  MODE_CARDS_META.forEach((meta) => {
+  const filtered = MODE_CARDS_META.filter((meta) => {
+    if (activeLobbyCategory === 'all') return true;
+    if (activeLobbyCategory === 'machine') return meta.group === 'machine' || meta.group === 'dos';
+    return meta.group === activeLobbyCategory;
+  });
+
+  modeList.classList.toggle('is-carousel', filtered.length > 4);
+
+  filtered.forEach((meta) => {
     const mode = DECK_MODES[meta.id];
+    if (!mode) return;
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `mode-card-tile ${meta.cls} ${lobbyConfig.deckMode === meta.id ? 'active' : ''}`;
@@ -473,9 +783,24 @@ function initLobby() {
     btn.addEventListener('click', () => {
       sfx.click();
       lobbyConfig.deckMode = meta.id;
+      applyModeDefaultsToLobby(meta.id);
       modeList.querySelectorAll('.mode-card-tile').forEach((el) => el.classList.toggle('active', el.dataset.mode === meta.id));
     });
     modeList.appendChild(btn);
+  });
+}
+
+function initLobby() {
+  saveProfile();
+  renderLobbyModeCards();
+
+  document.querySelectorAll('#modeCategoryTabs .mode-cat-btn').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      sfx.click();
+      activeLobbyCategory = tab.dataset.cat || 'all';
+      document.querySelectorAll('#modeCategoryTabs .mode-cat-btn').forEach((b) => b.classList.toggle('active', b === tab));
+      renderLobbyModeCards();
+    });
   });
 
   bindSeg('playerCountSeg', '.blue-seg-btn', (val) => { lobbyConfig.playerCount = Number(val); });
@@ -495,7 +820,7 @@ function initLobby() {
   document.getElementById('btnStartGame').addEventListener('click', () => startQuickMatch());
   document.getElementById('btnOpenCreativeRoom').addEventListener('click', openCreativeRoomAsHost);
   document.getElementById('btnOpenCodexLobby').addEventListener('click', () => openCodex('rules'));
-  document.getElementById('btnCodexCardsLobby').addEventListener('click', () => openCodex('wild'));
+  document.getElementById('btnCodexCardsLobby').addEventListener('click', () => openCodex('expansion'));
   document.getElementById('btnOpenRanks').addEventListener('click', openRanksModal);
 }
 
@@ -528,14 +853,17 @@ async function openCreativeRoomAsHost() {
   document.getElementById('crPlayerNameInput').value = profile.name;
   syncAvatarPickButtons(profile.avatar);
   document.getElementById('creativeRoomModal').classList.remove('hidden');
+  const modeDefs = MODE_META_BY_ID[lobbyConfig.deckMode]?.defaults || {};
   try {
     await roomClient.createRoom(profile.name, profile.avatar, {
       arena: lobbyConfig.arena,
       deckMode: lobbyConfig.deckMode,
       cardBack: lobbyConfig.cardBack,
-      maxPlayers: Math.max(2, Math.min(8, Number(lobbyConfig.playerCount) || 4)),
+      maxPlayers: Math.max(2, Math.min(12, Number(lobbyConfig.playerCount) || 4)),
       mercyLimit: lobbyConfig.mercyLimit,
-      drawRule: lobbyConfig.drawRule
+      drawRule: lobbyConfig.drawRule,
+      stackMode: modeDefs.stackMode ?? 'standard',
+      enableZeroSeven: modeDefs.enableZeroSeven ?? true
     });
   } catch (err) {
     document.getElementById('creativeRoomStatus').textContent = err.message;
@@ -578,11 +906,11 @@ function renderCreativeRoom(room) {
     statusEl.textContent = `Chế độ Phòng Sáng Tạo ${room.seats.length} người (Local) — Chạy "npm run dev" để mời bạn bè chơi online!`;
   } else {
     statusEl.textContent = isHost
-      ? `Bạn là Chủ Phòng (${room.code}) — Hỗ trợ tối đa 8 người! Chia sẻ Link mời để bạn bè vào bàn!`
+      ? `Bạn là Chủ Phòng (${room.code}) — Hỗ trợ tối đa 12 người (UNO Party!) • Chia sẻ Link mời để bạn bè vào bàn!`
       : `Đã tham gia phòng ${room.code} — Chờ Chủ Phòng bắt đầu trận đấu!`;
   }
 
-  // Render 2-8 Seats
+  // Render 2-12 Seats
   const seatsGrid = document.getElementById('creativeSeatsGrid');
   seatsGrid.innerHTML = '';
   seatsGrid.classList.toggle('is-dense', room.seats.length > 4);
@@ -650,7 +978,11 @@ function renderCreativeRoom(room) {
     el.classList.toggle('active', el.dataset.arena === cfg.arena);
   });
   setSegActive('crMaxPlayersSeg', cfg.maxPlayers || totalSlots);
-  setSegActive('crDeckModeSeg', cfg.deckMode);
+  const modeSel = document.getElementById('crDeckModeSelect');
+  if (modeSel) {
+    modeSel.value = cfg.deckMode || 'no_mercy_plus';
+    modeSel.disabled = !isHost;
+  }
   setSegActive('crStartCardsSeg', cfg.startCards);
   setSegActive('crMercySeg', cfg.mercyLimit);
   setSegActive('crStackSeg', cfg.stackMode);
@@ -661,15 +993,16 @@ function renderCreativeRoom(room) {
   // Sync Start Button
   const startBtn = document.getElementById('btnStartCreativeMatch');
   const hint = document.getElementById('crHostHint');
+  const modeTitle = DECK_MODES[cfg.deckMode]?.name || cfg.deckMode;
   if (isHost) {
     startBtn.classList.remove('hidden');
     startBtn.disabled = filledCount < 2;
     hint.textContent = filledCount < 2
       ? 'Cần tối thiểu 2 người chơi (hoặc bấm +Bot) để bắt đầu!'
-      : `Đã sẵn sàng ${filledCount}/${totalSlots} người • Bản đồ: ${ARENA_NAMES_VI[cfg.arena] || cfg.arena}`;
+      : `Sẵn sàng ${filledCount}/${totalSlots} người • ${modeTitle} • ${ARENA_NAMES_VI[cfg.arena] || cfg.arena}`;
   } else {
     startBtn.classList.add('hidden');
-    hint.textContent = `Chờ Chủ Phòng nhấn Bắt Đầu... (${filledCount}/${totalSlots}) • ${ARENA_NAMES_VI[cfg.arena] || cfg.arena}`;
+    hint.textContent = `Chờ Chủ Phòng nhấn Bắt Đầu... (${filledCount}/${totalSlots}) • ${modeTitle}`;
   }
 }
 
@@ -682,6 +1015,8 @@ function wireCreativeRoomControls() {
     sfx.click();
     clearTimeout(guestRecoveryTimer);
     guestRecoveryTimer = null;
+    clearAllRemotePromptWaiters();
+    cancelAllPromptModals();
     isRoomMatch = false;
     isGuestMode = false;
     activeGuestMatchId = null;
@@ -691,8 +1026,8 @@ function wireCreativeRoomControls() {
     await roomClient.leaveRoom();
   });
 
-  // Safety net: if a Guest is waiting in Creative Room (or switches back from another mobile tab),
-  // periodically check /api/rooms/:code/state so a buffered/dropped SSE frame can NEVER leave them stuck!
+  // Safety net: if a Guest is waiting in Creative Room OR mid-match waiting on a remote prompt,
+  // periodically sync /api/rooms/:code/state so a buffered/dropped SSE frame can NEVER leave them stuck!
   setInterval(async () => {
     if (!roomClient.room || roomClient.isHost || roomClient.isLocalOnly) return;
     const modalOpen = !document.getElementById('creativeRoomModal').classList.contains('hidden');
@@ -704,6 +1039,22 @@ function wireCreativeRoomControls() {
       }
       if (res?.inGame && res.state && res.state.players?.length) {
         applyGuestGameState(res.state);
+        if (res.pendingPrompt) handleRemotePrompt(res.pendingPrompt);
+      }
+      return;
+    }
+
+    if (isGuestMode && guestSnapshot?.active) {
+      guestHeartbeatTick++;
+      const awaitingMyPrompt = !activeRemotePromptId && guestSnapshot.busy && guestSnapshot.currentPlayerIndex === myViewerSeat;
+      if (awaitingMyPrompt || guestHeartbeatTick % 3 === 0) {
+        const res = await roomClient.fetchGameState();
+        if (res?.inGame && res.state && res.state.players?.length) {
+          applyGuestGameState(res.state);
+          if (res.pendingPrompt && !activeRemotePromptId) {
+            handleRemotePrompt(res.pendingPrompt);
+          }
+        }
       }
     }
   }, 2000);
@@ -714,6 +1065,9 @@ function wireCreativeRoomControls() {
     const res = await roomClient.fetchGameState();
     if (res?.inGame && res.state && res.state.players?.length) {
       applyGuestGameState(res.state);
+      if (res.pendingPrompt && !activeRemotePromptId) {
+        handleRemotePrompt(res.pendingPrompt);
+      }
     } else if (res?.room) {
       roomClient.room = res.room;
       renderCreativeRoom(res.room);
@@ -797,7 +1151,22 @@ function wireCreativeRoomControls() {
   };
 
   bindRuleSeg('crMaxPlayersSeg', 'maxPlayers', Number);
-  bindRuleSeg('crDeckModeSeg', 'deckMode');
+  const modeSel = document.getElementById('crDeckModeSelect');
+  if (modeSel) {
+    modeSel.addEventListener('change', () => {
+      if (!roomClient.isHost) return;
+      sfx.click();
+      const nextMode = modeSel.value;
+      const defs = MODE_META_BY_ID[nextMode]?.defaults || {};
+      const patch = { deckMode: nextMode };
+      if (defs.mercyLimit !== undefined) patch.mercyLimit = defs.mercyLimit;
+      if (defs.drawRule) patch.drawRule = defs.drawRule;
+      if (defs.stackMode) patch.stackMode = defs.stackMode;
+      if (defs.enableZeroSeven !== undefined) patch.enableZeroSeven = defs.enableZeroSeven;
+      if (defs.cardBack) patch.cardBack = defs.cardBack;
+      roomClient.updateRoom({ config: patch });
+    });
+  }
   bindRuleSeg('crStartCardsSeg', 'startCards', Number);
   bindRuleSeg('crMercySeg', 'mercyLimit', Number);
   bindRuleSeg('crStackSeg', 'stackMode');
@@ -822,21 +1191,30 @@ function openArenaUI(arenaId, cardBackKey) {
   document.getElementById('lobbyScreen').classList.remove('active');
   document.getElementById('creativeRoomModal').classList.add('hidden');
   document.getElementById('gameOverModal').classList.add('hidden');
-  document.getElementById('gameScreen').classList.add('active');
+  const gs = document.getElementById('gameScreen');
+  gs.classList.remove('is-flip-dark', 'flip-transition');
+  gs.classList.add('active');
   const backPath = CARD_BACKS[cardBackKey] || CARD_BACKS.Card_Back_Rainbow;
   document.getElementById('drawPileBackArt').setAttribute('style', getCardArtStyle(backPath));
   ambient.start(arenaId || 'fiery');
   lastDiscardCount = 0;
+  flexArmed = false;
+  selectedTriplePileIdx = 0;
+  selectedDosCardUids = [];
+  stopTripleTurnTimer();
   startMatchTimer();
 }
 
 function startQuickMatch() {
   sfx.unoShout();
+  clearAllRemotePromptWaiters();
+  cancelAllPromptModals();
   isRoomMatch = false;
   isGuestMode = false;
   guestSnapshot = null;
   myViewerSeat = 0;
 
+  const modeDefs = MODE_META_BY_ID[lobbyConfig.deckMode]?.defaults || {};
   openArenaUI(lobbyConfig.arena, lobbyConfig.cardBack);
   engine.startMatch({
     arena: lobbyConfig.arena,
@@ -845,15 +1223,17 @@ function startQuickMatch() {
     cardBack: lobbyConfig.cardBack,
     drawRule: lobbyConfig.drawRule,
     mercyLimit: lobbyConfig.mercyLimit,
-    startCards: 7,
-    stackMode: 'standard',
-    enableZeroSeven: true,
+    startCards: modeDefs.startCards ?? 7,
+    stackMode: modeDefs.stackMode ?? 'standard',
+    enableZeroSeven: modeDefs.enableZeroSeven ?? true,
     spellPowerMult: 1
   });
 }
 
 function startCreativeMatch(cfg, roster) {
   sfx.unoShout();
+  clearAllRemotePromptWaiters();
+  cancelAllPromptModals();
   isRoomMatch = true;
   isGuestMode = false;
   guestSnapshot = null;
@@ -873,6 +1253,7 @@ function startCreativeMatch(cfg, roster) {
 }
 
 function enterGuestArena(snapshot) {
+  cancelAllPromptModals();
   isRoomMatch = true;
   isGuestMode = true;
   activeGuestMatchId = snapshot.matchId || null;
@@ -882,7 +1263,7 @@ function enterGuestArena(snapshot) {
     ? snapshot.players.findIndex((p) => p.clientId && p.clientId === roomClient.clientId)
     : -1;
   myViewerSeat = matchedIdx >= 0 ? matchedIdx : roomClient.mySeatIndex;
-  ['colorPickerModal', 'customRuleModal', 'rouletteModal', 'gameOverModal'].forEach((id) => {
+  ['colorPickerModal', 'customRuleModal', 'dareChallengeModal', 'rouletteModal', 'gameOverModal'].forEach((id) => {
     const el = document.getElementById(id);
     if (el) el.classList.add('hidden');
   });
@@ -891,20 +1272,26 @@ function enterGuestArena(snapshot) {
 
 function returnToLobby() {
   sfx.click();
+  stopTripleTurnTimer();
   clearTimeout(guestRecoveryTimer);
   guestRecoveryTimer = null;
+  clearAllRemotePromptWaiters();
   engine.active = false;
   engine.turnToken++;
   const wasGuest = isGuestMode;
   isGuestMode = false;
   activeGuestMatchId = null;
   lastGuestStateSeq = 0;
+  activeRemotePromptId = null;
   guestSnapshot = null;
+  flexArmed = false;
+  selectedDosCardUids = [];
   ambient.stop();
   stopMatchTimer();
-  cancelTargetSelection();
+  cancelAllPromptModals();
   document.getElementById('gameOverModal').classList.add('hidden');
-  document.getElementById('gameScreen').classList.remove('active');
+  const gs = document.getElementById('gameScreen');
+  gs.classList.remove('active', 'is-flip-dark', 'flip-transition');
   document.getElementById('lobbyScreen').classList.add('active');
   if ((isRoomMatch || wasGuest) && roomClient.room) {
     if (roomClient.isHost) {
@@ -942,35 +1329,309 @@ function updateTimerUI() {
 // ============================================================================
 // ARENA RENDERER (Unified for Singleplayer, Creative Host, and Remote Guests!)
 // ============================================================================
-function canViewerPlayCard(card, st) {
+function clientGetDosVal(card) {
+  if (!card) return null;
+  if (card.dosValue === 'any' || card.value === '#') return 'any';
+  const n = Number(card.dosValue ?? card.value);
+  return Number.isFinite(n) ? n : null;
+}
+
+function clientCanDosMatch(cards, centerCard) {
+  if (!Array.isArray(cards) || cards.length === 0 || cards.length > 2 || !centerCard) return { ok: false, colorBonus: 0 };
+  const tv = clientGetDosVal(centerCard);
+  const cc = centerCard.color;
+  const colOk = (c) => cc === 'wild' || c.color === 'wild' || c.color === cc;
+  if (cards.length === 1) {
+    const v = clientGetDosVal(cards[0]);
+    const ok = tv === 'any' || v === 'any' || v === tv;
+    return ok ? { ok: true, colorBonus: colOk(cards[0]) ? 1 : 0 } : { ok: false, colorBonus: 0 };
+  }
+  const v1 = clientGetDosVal(cards[0]);
+  const v2 = clientGetDosVal(cards[1]);
+  let sumOk = false;
+  if (tv === 'any') sumOk = (v1 === 'any' ? 1 : v1) + (v2 === 'any' ? 1 : v2) <= 10;
+  else if (v1 === 'any' && v2 === 'any') sumOk = tv >= 2;
+  else if (v1 === 'any') sumOk = v2 < tv && tv - v2 >= 1 && tv - v2 <= 10;
+  else if (v2 === 'any') sumOk = v1 < tv && tv - v1 >= 1 && tv - v1 <= 10;
+  else sumOk = v1 + v2 === tv;
+  if (!sumOk) return { ok: false, colorBonus: 0 };
+  return { ok: true, colorBonus: colOk(cards[0]) && colOk(cards[1]) ? 2 : 0 };
+}
+
+function clientCanPlayTriplePile(card, pile) {
+  if (!card || !pile || !pile.topCard) return false;
+  if (card.color === 'wild') return true;
+  if (card.color === pile.color) return true;
+  if (card.value === pile.topCard.value) return true;
+  return false;
+}
+
+function canViewerPlayCard(card, st, viewerPlayer = null) {
   if (!st || !st.active || !card) return false;
+  const flags = st.modeFlags || {};
+  const me = viewerPlayer || st.players[myViewerSeat] || st.players[0];
+
+  if (flags.isDos) {
+    const row = st.dosCenterRow || [];
+    const hand = me?.hand || [];
+    for (const centerCard of row) {
+      if (clientCanDosMatch([card], centerCard).ok) return true;
+      for (const other of hand) {
+        if (other.uid !== card.uid && clientCanDosMatch([card, other], centerCard).ok) return true;
+      }
+    }
+    return false;
+  }
+
   if (st.pendingDraw > 0) {
     if (card.isDefense) return true;
+    if (card.effect === 'copy_last' && st.canCopyStack) return true;
     if (st.settings.stackMode === 'off') return false;
     if (st.settings.stackMode === 'any' && card.stackValue > 0) return true;
     if (card.stackValue > 0 && card.stackValue >= st.lastStackValue) return true;
     return false;
   }
+
+  if (flags.isAllWild) return true;
+
+  if (flags.isTriplePlay && Array.isArray(st.triplePiles) && st.triplePiles.length) {
+    return st.triplePiles.some((pile) => clientCanPlayTriplePile(card, pile));
+  }
+
   if (card.color === 'wild') return true;
   if (card.color === st.activeColor) return true;
   if (st.secondaryColor && card.color === st.secondaryColor) return true;
+  if (flags.isFlex && card.dualColor && me?.powerGreen && (card.dualColor === st.activeColor || (st.secondaryColor && card.dualColor === st.secondaryColor))) {
+    return true;
+  }
   const top = st.discardSlice[st.discardSlice.length - 1];
   if (top && card.value === top.value) return true;
   return false;
 }
 
+function stopTripleTurnTimer() {
+  if (tripleTurnTimer) {
+    clearInterval(tripleTurnTimer);
+    tripleTurnTimer = null;
+  }
+  tripleTurnStamp = '';
+  const pill = document.getElementById('tripleTimerPill');
+  if (pill) pill.classList.add('hidden');
+}
+
+function syncTriplePlayTimer(isMyTurn, st) {
+  const pill = document.getElementById('tripleTimerPill');
+  const valEl = document.getElementById('tripleTimerVal');
+  if (!st?.modeFlags?.isTriplePlay || !st.active) {
+    stopTripleTurnTimer();
+    return;
+  }
+  if (!pill || !valEl) return;
+  pill.classList.remove('hidden');
+
+  if (!isMyTurn) {
+    if (tripleTurnTimer) {
+      clearInterval(tripleTurnTimer);
+      tripleTurnTimer = null;
+    }
+    tripleTurnStamp = '';
+    pill.classList.remove('is-warn', 'is-urgent');
+    valEl.textContent = 'LED';
+    return;
+  }
+
+  const stamp = `${st.matchId}_${st.currentPlayerIndex}_${st.deckCount}_${st.discardSlice?.length || 0}_${st.triplePiles?.map((p) => p.load).join('-')}`;
+  if (tripleTurnStamp === stamp && tripleTurnTimer) return;
+  tripleTurnStamp = stamp;
+  tripleTurnCountdown = 12;
+  if (tripleTurnTimer) clearInterval(tripleTurnTimer);
+
+  const renderTick = () => {
+    valEl.textContent = `${tripleTurnCountdown}s`;
+    pill.classList.toggle('is-warn', tripleTurnCountdown <= 6 && tripleTurnCountdown > 3);
+    pill.classList.toggle('is-urgent', tripleTurnCountdown <= 3);
+  };
+  renderTick();
+
+  tripleTurnTimer = setInterval(() => {
+    const cur = getActiveState();
+    const me = cur?.players?.[myViewerSeat];
+    if (!cur?.active || !cur.modeFlags?.isTriplePlay || cur.busy || cur.currentPlayerIndex !== me?.index) {
+      clearInterval(tripleTurnTimer);
+      tripleTurnTimer = null;
+      return;
+    }
+    tripleTurnCountdown--;
+    renderTick();
+    if (tripleTurnCountdown <= 3 && tripleTurnCountdown > 0) sfx.rouletteTick();
+    if (tripleTurnCountdown <= 0) {
+      clearInterval(tripleTurnTimer);
+      tripleTurnTimer = null;
+      sfx.skip();
+      if (isGuestMode) {
+        roomClient.relay('player_action', { seatIndex: myViewerSeat, action: 'draw' });
+      } else {
+        engine.humanDrawClick(0);
+      }
+    }
+  }, 1000);
+}
+
+function getEffectiveCardBack(st) {
+  if (st?.modeFlags?.isFlip && st.flipSide === 'dark') return CARD_BACKS.Card_Back_Flip_Dark;
+  if (st?.modeFlags?.isDos) return CARD_BACKS.Card_Back_DOS;
+  return CARD_BACKS[st?.settings?.cardBack] || CARD_BACKS.Card_Back_Rainbow;
+}
+
+function submitDosMatch(centerIdx) {
+  const st = getActiveState();
+  const me = st?.players?.[myViewerSeat];
+  if (!st?.active || st.busy || st.currentPlayerIndex !== me?.index || !selectedDosCardUids.length) return;
+  const uids = [...selectedDosCardUids];
+  selectedDosCardUids = [];
+  if (isGuestMode) {
+    if (Date.now() < guestActionLockUntil) return;
+    guestActionLockUntil = Date.now() + 900;
+    roomClient.relay('player_action', { seatIndex: myViewerSeat, action: 'dos_match', cardUids: uids, centerIdx });
+  } else {
+    engine.humanPlayDosMatch(uids, centerIdx, 0);
+  }
+}
+
+function renderTriplePlayStage(st, isMyTurn) {
+  const container = document.getElementById('triplePilesContainer');
+  if (!container) return;
+  const piles = st.triplePiles || [];
+  if (selectedTriplePileIdx >= piles.length) selectedTriplePileIdx = 0;
+  container.innerHTML = '';
+
+  piles.forEach((pile, idx) => {
+    const pod = document.createElement('button');
+    pod.type = 'button';
+    pod.dataset.pile = String(idx);
+    const ledCls = `led-${pile.led || 'green'}`;
+    const isSel = selectedTriplePileIdx === idx;
+    pod.className = `triple-pile-pod ${ledCls} ${isSel ? 'is-selected' : ''}`;
+    const ledVi = pile.led === 'red' ? 'QUÁ TẢI!' : pile.led === 'yellow' ? 'CẢNH BÁO' : 'AN TOÀN';
+    pod.innerHTML = `
+      <span class="triple-pile-label"><span class="triple-led-lamp"></span>CHỒNG #${idx + 1} • ${ledVi}</span>
+      <div class="triple-pile-card">${cardArtHTML(pile.topCard?.file, pile.topCard?.viName)}</div>
+      <span class="triple-load-text">${COLOR_NAMES_VI[pile.color] || pile.color} • ${pile.load}/${pile.limit}</span>
+    `;
+    pod.addEventListener('click', () => {
+      sfx.click();
+      selectedTriplePileIdx = idx;
+      renderArena();
+    });
+    container.appendChild(pod);
+  });
+}
+
+function renderDosCenterStage(st, me, isMyTurn) {
+  const rowEl = document.getElementById('dosCenterRowEl');
+  const hintEl = document.getElementById('dosSelectionHint');
+  const clearBtn = document.getElementById('btnClearDosPick');
+  const submitBtn = document.getElementById('btnDosSubmit');
+  const submitTxt = document.getElementById('btnDosSubmitText');
+  if (!rowEl) return;
+
+  // Prune any selected UIDs no longer in hand
+  const handMap = new Map((me?.hand || []).map((c) => [c.uid, c]));
+  selectedDosCardUids = selectedDosCardUids.filter((u) => handMap.has(u));
+  if (!isMyTurn) selectedDosCardUids = [];
+  const pickedCards = selectedDosCardUids.map((u) => handMap.get(u)).filter(Boolean);
+
+  if (clearBtn) clearBtn.classList.toggle('hidden', pickedCards.length === 0);
+
+  let firstMatchingCenterIdx = -1;
+  rowEl.innerHTML = '';
+  (st.dosCenterRow || []).forEach((centerCard, idx) => {
+    const match = isMyTurn && pickedCards.length > 0 ? clientCanDosMatch(pickedCards, centerCard) : { ok: false, colorBonus: 0 };
+    if (match.ok && firstMatchingCenterIdx === -1) firstMatchingCenterIdx = idx;
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `dos-center-card-btn ${match.ok ? 'is-match-ready' : ''}`;
+    const tagTxt = match.ok
+      ? (match.colorBonus >= 2 ? 'GHÉP x2 MÀU!' : match.colorBonus === 1 ? 'BONUS MÀU!' : 'BẤM GHÉP!')
+      : `CHỒNG #${idx + 1}`;
+    btn.innerHTML = `
+      <div class="dos-center-card-art">${cardArtHTML(centerCard.file, centerCard.viName)}</div>
+      <span class="dos-center-tag">${tagTxt}</span>
+    `;
+    btn.addEventListener('click', () => {
+      if (!isMyTurn) return;
+      if (match.ok) {
+        submitDosMatch(idx);
+      } else {
+        sfx.skip();
+      }
+    });
+    rowEl.appendChild(btn);
+  });
+
+  if (hintEl) {
+    if (!isMyTurn) {
+      hintEl.textContent = 'Đang chờ đối thủ ghép bài DOS...';
+    } else if (pickedCards.length === 0) {
+      hintEl.textContent = 'Chọn 1 lá khớp số hoặc 2 lá CỘNG TỔNG (vd 3+5=8) rồi bấm chồng sáng vàng!';
+    } else if (pickedCards.length === 1) {
+      const v = clientGetDosVal(pickedCards[0]);
+      hintEl.textContent = firstMatchingCenterIdx >= 0
+        ? `Đang chọn [${v === 'any' ? '#' : v}] — Bấm chồng sáng vàng hoặc chọn thêm 1 lá để cộng tổng!`
+        : `Đang chọn [${v === 'any' ? '#' : v}] — Chọn thêm 1 lá nữa để CỘNG TỔNG ghép chồng giữa!`;
+    } else {
+      const v1 = clientGetDosVal(pickedCards[0]);
+      const v2 = clientGetDosVal(pickedCards[1]);
+      const sumTxt = (v1 === 'any' || v2 === 'any') ? `${v1 === 'any' ? '#' : v1} + ${v2 === 'any' ? '#' : v2}` : `${v1} + ${v2} = ${v1 + v2}`;
+      hintEl.textContent = firstMatchingCenterIdx >= 0
+        ? `Tổng [${sumTxt}] KHỚP! Bấm chồng sáng vàng hoặc nút GHÉP DOS!`
+        : `Tổng [${sumTxt}] chưa khớp chồng nào — thử đổi lá khác!`;
+    }
+  }
+
+  if (submitBtn && submitTxt) {
+    const canSubmit = isMyTurn && firstMatchingCenterIdx >= 0;
+    submitBtn.classList.toggle('hidden', !canSubmit);
+    if (canSubmit) {
+      submitTxt.textContent = pickedCards.length === 2 ? 'GHÉP CẶP DOS!' : 'GHÉP ĐƠN DOS!';
+      submitBtn.onclick = () => submitDosMatch(firstMatchingCenterIdx);
+    }
+  }
+}
+
 function renderArena() {
   const st = getActiveState();
   if (!st || !st.players.length) return;
+  const flags = st.modeFlags || {};
+  const modeMeta = MODE_META_BY_ID[st.settings.deckMode];
 
   const gameScreenEl = document.getElementById('gameScreen');
   if (gameScreenEl) {
     gameScreenEl.dataset.players = String(st.players.length);
     gameScreenEl.classList.toggle('dense-table', st.players.length >= 5);
+    gameScreenEl.classList.toggle('mega-table', st.players.length >= 9);
+    gameScreenEl.classList.toggle('is-flip-dark', !!flags.isFlip && st.flipSide === 'dark');
   }
 
+  const mercyPill = document.getElementById('mercyRulePill');
+  if (mercyPill) mercyPill.classList.toggle('hidden', st.settings.mercyLimit >= 900);
   document.getElementById('mercyLimitBadge').textContent =
     st.settings.mercyLimit >= 900 ? 'TẮT' : String(st.settings.mercyLimit);
+
+  // Mode Badge Pill in Top HUD (includes Flip Light/Dark indicator!)
+  const modeBadgePill = document.getElementById('modeBadgePill');
+  const modeBadgeText = document.getElementById('modeBadgeText');
+  if (modeBadgePill && modeBadgeText) {
+    if (flags.isFlip) {
+      const isDark = st.flipSide === 'dark';
+      modeBadgePill.classList.toggle('is-dark', isDark);
+      modeBadgeText.textContent = isDark ? 'UNO FLIP! • MẶT TỐI' : 'UNO FLIP! • MẶT SÁNG';
+    } else {
+      modeBadgePill.classList.remove('is-dark');
+      modeBadgeText.textContent = modeMeta?.title || 'NO MERCY PLUS';
+    }
+  }
 
   const rulePill = document.getElementById('activeRulePill');
   if (st.activeDecreeLabel || st.nextAttackMultiplier > 1 || st.settings.spellPowerMult > 1) {
@@ -982,6 +1643,11 @@ function renderArena() {
   } else {
     rulePill.classList.add('hidden');
   }
+
+  // Update Draw Pile card back dynamically (Flip Dark Back / DOS Back / selected Back)
+  const backImg = getEffectiveCardBack(st);
+  const drawArt = document.getElementById('drawPileBackArt');
+  if (drawArt) drawArt.setAttribute('style', getCardArtStyle(backImg));
 
   const orb = document.getElementById('orbitalRing');
   orb.classList.toggle('cw', st.direction >= 0);
@@ -997,8 +1663,8 @@ function renderArena() {
   colorBadge.style.setProperty('--c1', c1);
   colorBadge.style.setProperty('--c2', c2);
   document.getElementById('activeColorLabel').textContent = st.secondaryColor
-    ? `${COLOR_NAMES_VI[st.activeColor]} / ${COLOR_NAMES_VI[st.secondaryColor]}`
-    : COLOR_NAMES_VI[st.activeColor];
+    ? `${COLOR_NAMES_VI[st.activeColor] || st.activeColor} / ${COLOR_NAMES_VI[st.secondaryColor] || st.secondaryColor}`
+    : (COLOR_NAMES_VI[st.activeColor] || st.activeColor);
 
   document.getElementById('colorLockOverlay').classList.toggle('hidden', st.colorLockTurns <= 0);
 
@@ -1014,8 +1680,60 @@ function renderArena() {
 
   const me = st.players[myViewerSeat] || st.players[0];
   const isMyTurn = st.active && !st.busy && st.currentPlayerIndex === me.index;
-  const playableMine = isMyTurn ? me.hand.filter((c) => canViewerPlayCard(c, st)) : [];
+  const playableMine = isMyTurn ? me.hand.filter((c) => canViewerPlayCard(c, st, me)) : [];
   const mustDraw = isMyTurn && playableMine.length === 0;
+
+  // Toggle Mode-Specific Center Stages (Attack 3D Launcher, Triple Play LED Pod, DOS Center Row)
+  const drawAnchor = document.getElementById('drawPileAnchor');
+  const attackStage = document.getElementById('attackLauncherStage');
+  const centerArena = document.getElementById('centerArena');
+  const tripleStage = document.getElementById('triplePlayStage');
+  const dosStage = document.getElementById('dosCenterStage');
+
+  if (drawAnchor) drawAnchor.classList.toggle('hidden', !!flags.isAttack);
+  if (attackStage) {
+    attackStage.classList.toggle('hidden', !flags.isAttack);
+    const lBtn = document.getElementById('btnFireLauncher');
+    if (lBtn) lBtn.classList.toggle('pulse-fire', !!flags.isAttack && mustDraw);
+    const lBadge = document.getElementById('attackLauncherStatus');
+    if (lBadge && !lBtn?.classList.contains('is-firing')) {
+      lBadge.textContent = mustDraw ? 'BẤM BẮN NGAY!' : `MÁY BẮN (${st.deckCount})`;
+    }
+  }
+
+  if (centerArena) centerArena.classList.toggle('hidden', !!(flags.isTriplePlay || flags.isDos));
+  if (tripleStage) {
+    tripleStage.classList.toggle('hidden', !flags.isTriplePlay);
+    if (flags.isTriplePlay) renderTriplePlayStage(st, isMyTurn);
+  }
+  syncTriplePlayTimer(isMyTurn, st);
+
+  if (dosStage) {
+    dosStage.classList.toggle('hidden', !flags.isDos);
+    if (flags.isDos) renderDosCenterStage(st, me, isMyTurn);
+    else document.getElementById('btnDosSubmit')?.classList.add('hidden');
+  }
+
+  // UNO Flex! Power Card Toggle Button
+  const flexBtn = document.getElementById('btnFlexToggle');
+  const flexTxt = document.getElementById('btnFlexToggleText');
+  if (flexBtn && flexTxt) {
+    flexBtn.classList.toggle('hidden', !flags.isFlex);
+    if (flags.isFlex) {
+      const green = me.powerGreen !== false;
+      if (!green) flexArmed = false;
+      flexBtn.classList.toggle('is-depleted', !green);
+      flexBtn.classList.toggle('is-armed', green && flexArmed);
+      flexBtn.disabled = !green;
+      flexTxt.textContent = !green
+        ? '✗ POWER ĐỎ (CHỜ NẠP)'
+        : flexArmed
+          ? '⚡ FLEX ĐANG BẬT!'
+          : '⚡ POWER XANH ✓ (Bật Flex)';
+    } else {
+      flexArmed = false;
+    }
+  }
 
   document.getElementById('drawPileBtn').classList.toggle('pulse-draw', mustDraw);
   document.getElementById('drawDiamondCue').classList.toggle('hidden', !mustDraw);
@@ -1029,15 +1747,18 @@ function renderArena() {
     btnPenalty.classList.add('hidden');
   }
 
-  renderDiscardPile(st);
+  if (!flags.isTriplePlay && !flags.isDos) renderDiscardPile(st);
   renderOpponents(st);
   renderHumanProfile(me, isMyTurn, st);
   renderHumanHand(me, isMyTurn, st);
 
   const unoBtn = document.getElementById('btnUnoShout');
-  const canShout = st.active && !me.eliminated && me.hand.length <= 2 && !me.calledUno;
+  const unoBtnTxt = document.getElementById('unoBtnText');
+  if (unoBtnTxt) unoBtnTxt.textContent = flags.isDos ? 'DOS!' : 'UNO!';
+  const shoutThresh = flags.isDos ? 3 : 2;
+  const canShout = st.active && !me.eliminated && me.hand.length <= shoutThresh && !me.calledUno;
   unoBtn.classList.toggle('ready', canShout);
-  unoBtn.classList.toggle('called', me.calledUno && me.hand.length <= 2);
+  unoBtn.classList.toggle('called', me.calledUno && me.hand.length <= shoutThresh);
 
   document.getElementById('btnCatchUno').classList.toggle('hidden', st.catchableBotIndex === null);
 }
@@ -1067,10 +1788,11 @@ function renderOpponents(st) {
   if (!layer) return;
   layer.innerHTML = '';
 
+  const flags = st.modeFlags || {};
   const totalPlayers = st.players.length;
   const isDense = totalPlayers >= 5;
   const mercyMax = st.settings.mercyLimit >= 900 ? 25 : st.settings.mercyLimit;
-  const backImg = CARD_BACKS[st.settings.cardBack] || CARD_BACKS.Card_Back_Rainbow;
+  const backImg = getEffectiveCardBack(st);
   const seatMap = getSeatMapping(totalPlayers, myViewerSeat);
 
   st.players.forEach((p) => {
@@ -1082,11 +1804,11 @@ function renderOpponents(st) {
     seatEl.className = `opponent-seat seat-${pos}`;
     seatEl.dataset.seat = pos;
 
-    const isActive = st.active && st.currentPlayerIndex === p.index && !p.eliminated;
+    const isActive = st.active && st.currentPlayerIndex === p.index && !p.eliminated && !p.teamFinished;
     const isTargetable = validTargetSet.has(p.index);
 
     seatEl.classList.toggle('is-active', isActive);
-    seatEl.classList.toggle('is-eliminated', p.eliminated);
+    seatEl.classList.toggle('is-eliminated', p.eliminated || p.teamFinished);
     seatEl.classList.toggle('is-frozen', p.frozenTurns > 0);
     seatEl.classList.toggle('is-targetable', isTargetable);
 
@@ -1097,15 +1819,27 @@ function renderOpponents(st) {
     const fillCls = mercyOff ? (pct >= 80 ? 'warn' : '') : (pct >= 80 ? 'danger' : pct >= 56 ? 'warn' : '');
 
     const tags = [];
+    if (flags.isTeams && p.teamId !== null && p.teamId !== undefined) {
+      tags.push(`<span class="status-chip chip-team-${p.teamId}">${p.teamId === 0 ? 'ĐỎ' : 'XANH'}</span>`);
+    }
+    if (p.teamFinished) tags.push('<span class="status-chip chip-uno">XONG!</span>');
     if (p.eliminated) tags.push('<span class="status-chip chip-ko">KO</span>');
-    if (p.hand.length === 1 && !p.eliminated) tags.push('<span class="status-chip chip-uno">UNO!</span>');
+    if (flags.isFlex) {
+      tags.push(p.powerGreen !== false ? '<span class="status-chip chip-flex-on">⚡✓</span>' : '<span class="status-chip chip-flex-off">✗</span>');
+    }
+    if (Array.isArray(st.drawnTogetherPair) && st.drawnTogetherPair.includes(p.index)) {
+      tags.push('<span class="status-chip chip-linked">🔗</span>');
+    }
+    if ((flags.isDos ? p.hand.length === 2 : p.hand.length === 1) && !p.eliminated && !p.teamFinished) {
+      tags.push(`<span class="status-chip chip-uno">${flags.isDos ? 'DOS!' : 'UNO!'}</span>`);
+    }
     if (p.shield > 0 || p.apocalypseShield > 0) tags.push(`<span class="status-chip chip-shield">${ICONS.shield}</span>`);
     if (p.frozenTurns > 0) tags.push(`<span class="status-chip chip-freeze">${ICONS.freeze}${p.frozenTurns}</span>`);
     if (p.mercyImmunity > 0) tags.push(`<span class="status-chip chip-immune">${ICONS.halo}</span>`);
     if (p.faceUpTurns > 0) tags.push(`<span class="status-chip chip-peek">${ICONS.eye}</span>`);
 
     const showFaceUp = p.faceUpTurns > 0;
-    const maxFanCards = isDense ? (totalPlayers >= 7 ? (showFaceUp ? 5 : 6) : (showFaceUp ? 6 : 7)) : (showFaceUp ? 8 : 10);
+    const maxFanCards = totalPlayers >= 9 ? 0 : isDense ? (totalPlayers >= 7 ? (showFaceUp ? 5 : 6) : (showFaceUp ? 6 : 7)) : (showFaceUp ? 8 : 10);
     const displayCards = p.hand.slice(0, maxFanCards);
     const fanHtml = displayCards.map((c) => `
       <div class="opp-mini-card ${showFaceUp ? 'face-up' : ''}">
@@ -1119,7 +1853,7 @@ function renderOpponents(st) {
       <div class="uno-avatar-frame">
         ${avatarSpriteHTML(p.avatar, p.name)}
         <span class="vip-ribbon">${p.vip}</span>
-        <span class="opp-medal-badge">${p.eliminated ? 'KO' : p.hand.length}</span>
+        <span class="opp-medal-badge">${p.eliminated ? 'KO' : p.teamFinished ? '✓' : p.hand.length}</span>
       </div>
       <div class="opp-name-pill">
         <span>${p.name}</span>
@@ -1132,20 +1866,22 @@ function renderOpponents(st) {
     `;
 
     if (isTargetable) {
-      box.addEventListener('click', () => resolveTargetPick(p.index));
+      seatEl.addEventListener('click', () => resolveTargetPick(p.index));
     }
 
-    const fan = document.createElement('div');
-    fan.className = 'opp-fan';
-    fan.innerHTML = fanHtml;
-
     seatEl.appendChild(box);
-    if (!p.eliminated) seatEl.appendChild(fan);
+    if (!p.eliminated && !p.teamFinished && maxFanCards > 0) {
+      const fan = document.createElement('div');
+      fan.className = 'opp-fan';
+      fan.innerHTML = fanHtml;
+      seatEl.appendChild(fan);
+    }
     layer.appendChild(seatEl);
   });
 }
 
 function renderHumanProfile(me, isMyTurn, st) {
+  const flags = st.modeFlags || {};
   const mercyOff = st.settings.mercyLimit >= 900;
   const mercyMax = mercyOff ? 40 : st.settings.mercyLimit;
   const pct = Math.min(100, Math.round((me.hand.length / mercyMax) * 100));
@@ -1163,11 +1899,21 @@ function renderHumanProfile(me, isMyTurn, st) {
 
   const humanProfile = document.getElementById('humanProfile');
   const canTargetSelf = validTargetSet.has(me.index);
+  humanProfile.classList.toggle('is-targetable', canTargetSelf);
   humanProfile.style.cursor = canTargetSelf ? 'pointer' : 'default';
   ring.style.borderColor = canTargetSelf ? '#22d150' : '';
   humanProfile.onclick = canTargetSelf ? () => resolveTargetPick(me.index) : null;
 
   const tags = [];
+  if (flags.isTeams && me.teamId !== null && me.teamId !== undefined) {
+    tags.push(`<span class="status-chip chip-team-${me.teamId}">${me.teamId === 0 ? 'ĐỘI ĐỎ' : 'ĐỘI XANH'}</span>`);
+  }
+  if (flags.isFlex) {
+    tags.push(me.powerGreen !== false ? '<span class="status-chip chip-flex-on">⚡✓</span>' : '<span class="status-chip chip-flex-off">✗</span>');
+  }
+  if (Array.isArray(st.drawnTogetherPair) && st.drawnTogetherPair.includes(me.index)) {
+    tags.push('<span class="status-chip chip-linked">🔗 XÍCH</span>');
+  }
   if (me.shield > 0 || me.apocalypseShield > 0) tags.push(`<span class="status-chip chip-shield">${ICONS.shield}</span>`);
   if (me.frozenTurns > 0) tags.push(`<span class="status-chip chip-freeze">${ICONS.freeze}${me.frozenTurns}</span>`);
   if (me.mercyImmunity > 0) tags.push(`<span class="status-chip chip-immune">${ICONS.halo}</span>`);
@@ -1197,6 +1943,7 @@ function updateHandScrollUI() {
 }
 
 function renderHumanHand(me, isMyTurn, st) {
+  const flags = st.modeFlags || {};
   const dock = document.getElementById('playerDock');
   const viewport = document.getElementById('playerHandViewport');
   const handEl = document.getElementById('playerHand');
@@ -1225,14 +1972,15 @@ function renderHumanHand(me, isMyTurn, st) {
   let playableCount = 0;
 
   me.hand.forEach((card, i) => {
-    const playable = isMyTurn && canViewerPlayCard(card, st);
+    const playable = isMyTurn && canViewerPlayCard(card, st, me);
     if (playable) playableCount++;
+    const isDosSel = flags.isDos && selectedDosCardUids.includes(card.uid);
     const ratio = total > 1 ? (i / (total - 1)) * 2 - 1 : 0;
     const rot = useArc ? (ratio * maxAngle).toFixed(1) : '0';
     const arcY = useArc ? Math.round(ratio * ratio * Math.min(18, total * 1.2)) : 0;
 
     const el = document.createElement('div');
-    el.className = `hand-card ${isMyTurn ? (playable ? 'playable' : 'unplayable') : ''}`;
+    el.className = `hand-card ${isMyTurn ? (playable ? 'playable' : 'unplayable') : ''} ${isDosSel ? 'is-dos-selected' : ''}`;
     el.setAttribute('role', 'listitem');
     el.style.marginLeft = i === 0 ? '0px' : `${overlapPx}px`;
     el.style.zIndex = String(i + 1);
@@ -1251,14 +1999,53 @@ function renderHumanHand(me, isMyTurn, st) {
     });
 
     el.addEventListener('click', () => {
+      if (!isMyTurn) return;
+
+      // DOS!: Toggle 1-2 card selection for Single Match or Double Sum Match!
+      if (flags.isDos) {
+        if (!playable && !isDosSel) { sfx.skip(); return; }
+        sfx.click();
+        const existIdx = selectedDosCardUids.indexOf(card.uid);
+        if (existIdx >= 0) {
+          selectedDosCardUids.splice(existIdx, 1);
+        } else {
+          if (selectedDosCardUids.length >= 2) selectedDosCardUids.shift();
+          selectedDosCardUids.push(card.uid);
+        }
+        renderArena();
+        return;
+      }
+
       if (playable) {
         document.getElementById('cardTooltip').classList.add('hidden');
-        if (isGuestMode) {
-          roomClient.relay('player_action', { seatIndex: myViewerSeat, action: 'play', cardUid: card.uid });
-        } else {
-          engine.humanPlayCard(card.uid, el, 0);
+        const opts = {};
+        if (flags.isFlex) {
+          const needsDualFlex = card.dualColor && card.color !== st.activeColor && (!st.secondaryColor || card.color !== st.secondaryColor) && card.value !== st.discardSlice?.[st.discardSlice.length - 1]?.value;
+          opts.useFlex = !!(me.powerGreen !== false && (flexArmed || needsDualFlex));
+          flexArmed = false;
         }
-      } else if (isMyTurn) {
+        if (flags.isTriplePlay && Array.isArray(st.triplePiles) && st.triplePiles.length) {
+          const selPile = st.triplePiles[selectedTriplePileIdx];
+          if (selPile && clientCanPlayTriplePile(card, selPile)) {
+            opts.pileIdx = selectedTriplePileIdx;
+          } else {
+            const validIdxs = st.triplePiles
+              .map((p, pIdx) => ({ p, pIdx }))
+              .filter((x) => clientCanPlayTriplePile(card, x.p))
+              .sort((a, b) => a.p.load - b.p.load);
+            opts.pileIdx = validIdxs.length ? validIdxs[0].pIdx : 0;
+            selectedTriplePileIdx = opts.pileIdx;
+          }
+        }
+
+        if (isGuestMode) {
+          if (Date.now() < guestActionLockUntil) return;
+          guestActionLockUntil = Date.now() + 900;
+          roomClient.relay('player_action', { seatIndex: myViewerSeat, action: 'play', cardUid: card.uid, opts });
+        } else {
+          engine.humanPlayCard(card.uid, el, 0, opts);
+        }
+      } else {
         sfx.skip();
       }
     });
@@ -1287,7 +2074,7 @@ function renderHumanHand(me, isMyTurn, st) {
 // ============================================================================
 // INTERACTIVE MODALS
 // ============================================================================
-function showColorPickerModal(subtitle, isDual = false) {
+function showColorPickerModal(subtitle, isDual = false, palette = null) {
   return new Promise((resolve) => {
     const modal = document.getElementById('colorPickerModal');
     const titleEl = document.getElementById('colorModalTitle');
@@ -1297,7 +2084,23 @@ function showColorPickerModal(subtitle, isDual = false) {
     const btnConfirm = document.getElementById('btnConfirmDualColor');
     const slices = modal.querySelectorAll('.wheel-slice');
 
-    titleEl.textContent = isDual ? 'CHỌN 2 MÀU SONG HÀNH' : 'CHỌN MÀU CHỦ ĐẠO';
+    const activePal = Array.isArray(palette) && palette.length === 4 ? palette : LIGHT_COLORS;
+    // Order quadrants visually: TL, TR, BL, BR
+    const orderedColors = activePal[0] === 'pink'
+      ? ['pink', 'orange', 'teal', 'purple']
+      : ['red', 'yellow', 'blue', 'green'];
+
+    slices.forEach((slice, idx) => {
+      const col = orderedColors[idx] || 'red';
+      slice.className = `wheel-slice slice-${col}`;
+      slice.dataset.color = col;
+      const sp = slice.querySelector('span');
+      if (sp) sp.textContent = COLOR_WHEEL_LABELS[col] || col.toUpperCase();
+    });
+
+    titleEl.textContent = isDual
+      ? 'CHỌN 2 MÀU SONG HÀNH'
+      : orderedColors[0] === 'pink' ? 'CHỌN MÀU MẶT TỐI (DARK SIDE)' : 'CHỌN MÀU CHỦ ĐẠO';
     subEl.textContent = subtitle || 'Chọn màu tiếp theo cho bàn đấu';
     dualFooter.classList.toggle('hidden', !isDual);
 
@@ -1306,19 +2109,25 @@ function showColorPickerModal(subtitle, isDual = false) {
     btnConfirm.disabled = true;
     dualText.textContent = 'Đã chọn: 0 / 2 màu';
 
-    const cleanup = () => {
+    let settled = false;
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
       modal.classList.add('hidden');
       slices.forEach((s) => { s.onclick = null; s.classList.remove('selected'); });
       btnConfirm.onclick = null;
+      if (cancelActivePromptUI === cancelFn) cancelActivePromptUI = null;
+      resolve(val);
     };
+    const cancelFn = () => finish(null);
+    cancelActivePromptUI = cancelFn;
 
     slices.forEach((slice) => {
       slice.onclick = () => {
         sfx.click();
         const col = slice.dataset.color;
         if (!isDual) {
-          cleanup();
-          resolve(col);
+          finish(col);
           return;
         }
         const existIdx = chosen.indexOf(col);
@@ -1337,8 +2146,7 @@ function showColorPickerModal(subtitle, isDual = false) {
     btnConfirm.onclick = () => {
       if (chosen.length === 2) {
         sfx.cleanse();
-        cleanup();
-        resolve([...chosen]);
+        finish([...chosen]);
       }
     };
 
@@ -1346,11 +2154,83 @@ function showColorPickerModal(subtitle, isDual = false) {
   });
 }
 
+function showDareChallengeModal(dare, penalty = 2, casterName = 'Đối thủ') {
+  return new Promise((resolve) => {
+    const modal = document.getElementById('dareChallengeModal');
+    const packEl = document.getElementById('darePackBadge');
+    const titleEl = document.getElementById('dareTitle');
+    const textEl = document.getElementById('darePromptText');
+    const noteEl = document.getElementById('darePenaltyNote');
+    const btnAccept = document.getElementById('btnAcceptDare');
+    const btnRefuse = document.getElementById('btnRefuseDare');
+    const refuseTxt = document.getElementById('btnRefuseDareText');
+
+    if (packEl) packEl.textContent = `UNO DARE! • ${(dare?.pack || 'PARTY').toUpperCase()}`;
+    if (titleEl) titleEl.textContent = dare?.title || 'THỬ THÁCH UNO DARE!';
+    if (textEl) textEl.textContent = dare?.text || 'Thực hiện thử thách vui nhộn ngay để không phải rút bài!';
+    if (noteEl) noteEl.textContent = `${casterName} vừa tung lá Dare vào bạn! Chấp nhận để thoát phạt, hoặc từ chối & rút +${penalty} lá.`;
+    if (refuseTxt) refuseTxt.textContent = `TỪ CHỐI & RÚT +${penalty} LÁ`;
+
+    let settled = false;
+    const finish = (accepted) => {
+      if (settled) return;
+      settled = true;
+      modal.classList.add('hidden');
+      btnAccept.onclick = null;
+      btnRefuse.onclick = null;
+      if (cancelActivePromptUI === cancelFn) cancelActivePromptUI = null;
+      resolve(accepted);
+    };
+    const cancelFn = () => finish(false);
+    cancelActivePromptUI = cancelFn;
+
+    btnAccept.onclick = () => { sfx.cleanse(); finish(true); };
+    btnRefuse.onclick = () => { sfx.drawAttack(penalty); finish(false); };
+    modal.classList.remove('hidden');
+  });
+}
+
 function enterTargetSelectionMode(promptText, candidateIndices) {
   return new Promise((resolve) => {
+    const safeCandidates = Array.isArray(candidateIndices) ? candidateIndices : [];
     pendingTargetResolver = resolve;
-    validTargetSet = new Set(candidateIndices);
-    document.getElementById('targetPromptText').textContent = promptText;
+    validTargetSet = new Set(safeCandidates);
+    document.getElementById('targetPromptText').textContent = promptText || 'Chọn mục tiêu trên bàn!';
+
+    // Render direct clickable candidate pills inside the banner (works reliably on 2-12 players & mobile!)
+    const btnWrap = document.getElementById('targetCandidateButtons');
+    if (btnWrap) {
+      btnWrap.innerHTML = '';
+      const st = getActiveState();
+      safeCandidates.forEach((idx) => {
+        const p = st?.players?.find((pl) => pl.index === idx);
+        const isSelf = idx === myViewerSeat;
+        const name = p ? p.name : `Người chơi ${idx + 1}`;
+        const count = p ? p.hand.length : 0;
+        const av = p ? p.avatar : 'you';
+        const pill = document.createElement('button');
+        pill.type = 'button';
+        pill.className = `target-pick-pill ${isSelf ? 'is-self' : ''}`;
+        pill.innerHTML = `
+          <span class="target-pick-av">${avatarSpriteHTML(av, name)}</span>
+          <span>${escapeHtml(name)}${isSelf ? ' (Bạn)' : ''}</span>
+          <span class="target-pick-count">${count} lá</span>
+        `;
+        pill.addEventListener('click', (e) => {
+          e.stopPropagation();
+          resolveTargetPick(idx);
+        });
+        btnWrap.appendChild(pill);
+      });
+    }
+
+    const cancelFn = () => {
+      const fn = pendingTargetResolver;
+      cancelTargetSelection();
+      if (fn) fn(null);
+    };
+    cancelActivePromptUI = cancelFn;
+
     document.getElementById('targetPromptBanner').classList.remove('hidden');
     renderArena();
   });
@@ -1360,6 +2240,7 @@ function resolveTargetPick(idx) {
   if (!pendingTargetResolver || !validTargetSet.has(idx)) return;
   sfx.sniperLock();
   const fn = pendingTargetResolver;
+  cancelActivePromptUI = null;
   cancelTargetSelection();
   fn(idx);
 }
@@ -1367,6 +2248,8 @@ function resolveTargetPick(idx) {
 function cancelTargetSelection() {
   pendingTargetResolver = null;
   validTargetSet.clear();
+  const btnWrap = document.getElementById('targetCandidateButtons');
+  if (btnWrap) btnWrap.innerHTML = '';
   document.getElementById('targetPromptBanner').classList.add('hidden');
   renderArena();
 }
@@ -1376,15 +2259,25 @@ function showCustomDecreeModal(decrees) {
     const modal = document.getElementById('customRuleModal');
     const grid = document.getElementById('decreeOptions');
     grid.innerHTML = '';
-    decrees.forEach((d) => {
+    let settled = false;
+    const finish = (val) => {
+      if (settled) return;
+      settled = true;
+      modal.classList.add('hidden');
+      if (cancelActivePromptUI === cancelFn) cancelActivePromptUI = null;
+      resolve(val);
+    };
+    const cancelFn = () => finish(null);
+    cancelActivePromptUI = cancelFn;
+
+    (decrees || []).forEach((d) => {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = 'decree-btn';
       btn.innerHTML = `<strong>${d.title}</strong><span>${d.desc}</span>`;
       btn.onclick = () => {
         sfx.cleanse();
-        modal.classList.add('hidden');
-        resolve(d);
+        finish(d);
       };
       grid.appendChild(btn);
     });
@@ -1396,6 +2289,9 @@ async function playRouletteModal(victimName, targetColor, drawnCards, title) {
   const modal = document.getElementById('rouletteModal');
   const wheel = document.getElementById('rouletteWheel');
   const reveal = document.getElementById('rouletteRevealedCards');
+  const isDark = DARK_COLORS.includes(targetColor);
+  wheel.classList.toggle('is-dark-wheel', isDark);
+
   document.getElementById('rouletteTitle').textContent = title.toUpperCase();
   document.getElementById('rouletteSubtitle').textContent = `${victimName} quay vòng định mệnh...`;
   reveal.innerHTML = '';
@@ -1405,8 +2301,11 @@ async function playRouletteModal(victimName, targetColor, drawnCards, title) {
   modal.classList.remove('hidden');
   void wheel.offsetWidth;
 
-  const sectorCenter = { red: 45, yellow: 135, green: 225, blue: 315 };
-  const stopAngle = 1440 + (360 - sectorCenter[targetColor]);
+  const sectorCenter = {
+    red: 45, yellow: 135, green: 225, blue: 315,
+    pink: 45, orange: 135, purple: 225, teal: 315
+  };
+  const stopAngle = 1440 + (360 - (sectorCenter[targetColor] ?? 45));
   wheel.style.transition = 'transform 1.4s cubic-bezier(0.15, 0.85, 0.22, 1)';
   wheel.style.transform = `rotate(${stopAngle}deg)`;
 
@@ -1416,7 +2315,7 @@ async function playRouletteModal(victimName, targetColor, drawnCards, title) {
   await new Promise((r) => setTimeout(r, 1500));
 
   document.getElementById('rouletteSubtitle').textContent =
-    `Trúng màu ${COLOR_NAMES_VI[targetColor]}! ${victimName} phải rút ${drawnCards.length} lá!`;
+    `Trúng màu ${COLOR_NAMES_VI[targetColor] || targetColor}! ${victimName} phải rút ${drawnCards.length} lá!`;
 
   for (const c of drawnCards) {
     sfx.cardDraw();
@@ -1436,6 +2335,7 @@ async function playRouletteModal(victimName, targetColor, drawnCards, title) {
 // ============================================================================
 function showGameOverModal(result) {
   stopMatchTimer();
+  stopTripleTurnTimer();
   const modal = document.getElementById('gameOverModal');
   const titleEl = document.getElementById('gameOverTitle');
   const ribbonBar = document.getElementById('winRibbonBar');
@@ -1450,7 +2350,9 @@ function showGameOverModal(result) {
     profile.wins += 1;
     saveProfile();
 
-    if (result.coinReward >= 800) {
+    if (result.winnerTeamId !== null && result.winnerTeamId !== undefined) {
+      titleEl.textContent = result.winnerTeamId === 0 ? 'ĐỘI ĐỎ CHIẾN THẮNG!' : 'ĐỘI XANH CHIẾN THẮNG!';
+    } else if (result.coinReward >= 800) {
       titleEl.textContent = 'SUPER WIN!';
     } else if (result.coinReward >= 450) {
       titleEl.textContent = 'BIG WIN!';
@@ -1463,18 +2365,25 @@ function showGameOverModal(result) {
   } else {
     titleEl.textContent = 'THUA CUỘC!';
     ribbonBar.classList.add('tier-lose');
-    coinEl.textContent = `${result.winner.name} THẮNG`;
+    coinEl.textContent = result.winnerTeamId !== null && result.winnerTeamId !== undefined
+      ? (result.winnerTeamId === 0 ? 'ĐỘI ĐỎ THẮNG' : 'ĐỘI XANH THẮNG')
+      : `${result.winner.name} THẮNG`;
   }
 
   reasonEl.textContent = result.reason;
   listEl.innerHTML = result.standings
     .sort((a, b) => (b.isWinner ? 1 : 0) - (a.isWinner ? 1 : 0) || a.cardsLeft - b.cardsLeft)
-    .map((s) => `
-      <div class="standing-row ${s.isWinner ? 'winner' : ''}">
-        <span class="standing-name">${s.isWinner ? ICONS.trophy : s.eliminated ? ICONS.skull : ICONS.cards}<span>${s.name}</span></span>
-        <span>${s.isWinner ? 'CHIẾN THẮNG' : s.eliminated ? 'BỊ LOẠI (25+)' : `Còn ${s.cardsLeft} lá (${s.points}đ)`}</span>
-      </div>
-    `).join('');
+    .map((s) => {
+      const teamTag = s.teamId !== null && s.teamId !== undefined
+        ? ` <small style="opacity:0.85">[${s.teamId === 0 ? 'Đội Đỏ' : 'Đội Xanh'}]</small>`
+        : '';
+      return `
+        <div class="standing-row ${s.isWinner ? 'winner' : ''}">
+          <span class="standing-name">${s.isWinner ? ICONS.trophy : s.eliminated ? ICONS.skull : ICONS.cards}<span>${s.name}${teamTag}</span></span>
+          <span>${s.isWinner ? 'CHIẾN THẮNG' : s.eliminated ? 'BỊ LOẠI' : `Còn ${s.cardsLeft} lá (${s.points}đ)`}</span>
+        </div>
+      `;
+    }).join('');
 
   vfx.playVictoryCelebration(result.isHumanWin);
   modal.classList.remove('hidden');
@@ -1527,11 +2436,11 @@ function openRanksModal() {
 }
 
 // ============================================================================
-// 238-CARD CODEX & SPELL MOTION TESTER
+// 357-CARD OFFICIAL CODEX & SPELL MOTION TESTER
 // ============================================================================
-let activeCodexFilter = 'wild';
+let activeCodexFilter = 'expansion';
 
-function openCodex(initialTab = 'wild') {
+function openCodex(initialTab = 'expansion') {
   sfx.click();
   activeCodexFilter = initialTab;
   document.querySelectorAll('#codexTabs .codex-tab').forEach((t) => {
@@ -1556,12 +2465,14 @@ function renderCodex() {
   grid.classList.remove('hidden');
   rulesView.classList.add('hidden');
 
-  const items = CARD_CATALOG.filter((c) => {
+  const sourceList = activeCodexFilter === 'expansion' ? ALL_CARDS_CATALOG : CARD_CATALOG;
+  const items = sourceList.filter((c) => {
+    if (activeCodexFilter === 'expansion' && !(c.tier && c.tier.startsWith('exp_'))) return false;
     if (activeCodexFilter === 'wild' && c.color !== 'wild') return false;
     if (activeCodexFilter === 'classic' && c.tier !== 'classic') return false;
     if (activeCodexFilter === 'scifi' && c.tier !== 'scifi') return false;
     if (query) {
-      const hay = `${c.name} ${c.viName} ${c.desc}`.toLowerCase();
+      const hay = `${c.name} ${c.viName} ${c.desc} ${c.tier || ''}`.toLowerCase();
       return hay.includes(query);
     }
     return true;
@@ -1594,9 +2505,9 @@ function renderCodex() {
           { x: cx, y: 110 },
           { x: window.innerWidth - 140, y: cy }
         ],
-        chosenColor: c.color === 'wild' ? 'red' : c.color,
+        chosenColor: c.color === 'wild' ? (c.side === 'dark' ? 'pink' : 'red') : c.color,
         direction: 1,
-        cardBack: CARD_BACKS.Card_Back_Rainbow
+        cardBack: c.side === 'dark' ? CARD_BACKS.Card_Back_Flip_Dark : CARD_BACKS.Card_Back_Rainbow
       });
     });
     grid.appendChild(div);
@@ -1607,13 +2518,41 @@ function renderCodex() {
 // WIRE CONTROLS & BOOT
 // ============================================================================
 function wireGlobalControls() {
-  document.getElementById('drawPileBtn').addEventListener('click', () => {
-    if (isGuestMode) roomClient.relay('player_action', { seatIndex: myViewerSeat, action: 'draw' });
-    else engine.humanDrawClick(0);
+  const triggerDrawOrLauncher = () => {
+    if (isGuestMode) {
+      if (Date.now() < guestActionLockUntil) return;
+      guestActionLockUntil = Date.now() + 900;
+      roomClient.relay('player_action', { seatIndex: myViewerSeat, action: 'draw' });
+    } else {
+      engine.humanDrawClick(0);
+    }
+  };
+  document.getElementById('drawPileBtn').addEventListener('click', triggerDrawOrLauncher);
+  document.getElementById('btnFireLauncher')?.addEventListener('click', triggerDrawOrLauncher);
+
+  document.getElementById('btnFlexToggle')?.addEventListener('click', () => {
+    const st = getActiveState();
+    const me = st?.players?.[myViewerSeat];
+    if (!st?.modeFlags?.isFlex || !me || me.powerGreen === false) return;
+    sfx.click();
+    flexArmed = !flexArmed;
+    renderArena();
   });
+
+  document.getElementById('btnClearDosPick')?.addEventListener('click', () => {
+    sfx.click();
+    selectedDosCardUids = [];
+    renderArena();
+  });
+
   document.getElementById('btnTakePenalty').addEventListener('click', () => {
-    if (isGuestMode) roomClient.relay('player_action', { seatIndex: myViewerSeat, action: 'penalty' });
-    else engine.humanAcceptPenalty(0);
+    if (isGuestMode) {
+      if (Date.now() < guestActionLockUntil) return;
+      guestActionLockUntil = Date.now() + 900;
+      roomClient.relay('player_action', { seatIndex: myViewerSeat, action: 'penalty' });
+    } else {
+      engine.humanAcceptPenalty(0);
+    }
   });
   document.getElementById('btnSortHand').addEventListener('click', () => {
     if (isGuestMode) roomClient.relay('player_action', { seatIndex: myViewerSeat, action: 'sort' });
@@ -1673,7 +2612,11 @@ function wireGlobalControls() {
     else engine.humanCatchBotUno();
   });
 
-  document.getElementById('btnCodexGame').addEventListener('click', () => openCodex('wild'));
+  document.getElementById('btnCodexGame').addEventListener('click', () => {
+    const st = getActiveState();
+    const isExp = st && EXPANSION_MODES[st.settings?.deckMode];
+    openCodex(isExp ? 'expansion' : 'wild');
+  });
   document.getElementById('btnQuickHelp').addEventListener('click', () => openCodex('rules'));
   document.getElementById('btnCloseCodex').addEventListener('click', () => {
     sfx.click();

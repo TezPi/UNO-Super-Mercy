@@ -10,7 +10,11 @@ const LOCAL_BOTS = [
   { name: 'Kaito', avatar: 'kaito', vip: 'BOT' },
   { name: 'Mina', avatar: 'mina', vip: 'BOT' },
   { name: 'Bảo', avatar: 'bao', vip: 'BOT' },
-  { name: 'Linh', avatar: 'linh', vip: 'BOT' }
+  { name: 'Linh', avatar: 'linh', vip: 'BOT' },
+  { name: 'Sora', avatar: 'kaito', vip: 'BOT' },
+  { name: 'Vy', avatar: 'mina', vip: 'BOT' },
+  { name: 'Long', avatar: 'bao', vip: 'BOT' },
+  { name: 'An', avatar: 'linh', vip: 'BOT' }
 ];
 
 function pickLocalUnusedBot(seats, slot) {
@@ -106,7 +110,7 @@ export class CreativeRoomClient {
     this.isLocalOnly = true;
     this.code = 'LOCAL-' + Math.random().toString(36).slice(2, 6).toUpperCase();
     this.clientId = 'local_host';
-    const maxPlayers = Math.max(2, Math.min(8, Number(initialConfig.maxPlayers) || 4));
+    const maxPlayers = Math.max(2, Math.min(12, Number(initialConfig.maxPlayers) || 4));
     const seats = new Array(maxPlayers).fill(null);
     seats[0] = { type: 'human', clientId: this.clientId, name: playerName || 'Chủ Phòng', avatar: playerAvatar || 'you', vip: 'HOST', ready: true };
     for (let i = 1; i < maxPlayers; i++) {
@@ -188,7 +192,7 @@ export class CreativeRoomClient {
       } catch {}
     });
 
-    ['game_state', 'vfx_event', 'remote_prompt', 'remote_prompt_reply', 'player_action', 'game_over', 'ticker_msg', 'return_to_room'].forEach((evt) => {
+    ['game_state', 'vfx_event', 'remote_prompt', 'remote_prompt_reply', 'remote_prompt_cancel', 'player_action', 'game_over', 'ticker_msg', 'return_to_room'].forEach((evt) => {
       this.sse.addEventListener(evt, (e) => {
         try {
           const payload = JSON.parse(e.data);
@@ -213,7 +217,7 @@ export class CreativeRoomClient {
       if (patch.config) {
         this.room.config = { ...this.room.config, ...patch.config };
         if (patch.config.maxPlayers !== undefined) {
-          const nextCap = Math.max(2, Math.min(8, Number(patch.config.maxPlayers) || 4));
+          const nextCap = Math.max(2, Math.min(12, Number(patch.config.maxPlayers) || 4));
           this.room.config.maxPlayers = nextCap;
           while (this.room.seats.length < nextCap) {
             const idx = this.room.seats.length;
@@ -276,12 +280,25 @@ export class CreativeRoomClient {
   }
 
   async relay(type, payload) {
-    if (!this.room || this.isLocalOnly || !this.code) return;
-    await fetch(`/api/rooms/${encodeURIComponent(this.code)}/relay`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ clientId: this.clientId, type, payload })
-    }).catch(() => {});
+    if (!this.room || this.isLocalOnly || !this.code) return false;
+    const url = `/api/rooms/${encodeURIComponent(this.code)}/relay`;
+    const body = JSON.stringify({ clientId: this.clientId, type, payload });
+    const critical = type === 'remote_prompt' || type === 'remote_prompt_reply' || type === 'player_action';
+    const maxAttempts = critical ? 2 : 1;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body
+        });
+        if (res.ok) return true;
+      } catch {}
+      if (attempt + 1 < maxAttempts) {
+        await new Promise((r) => setTimeout(r, 260));
+      }
+    }
+    return false;
   }
 
   async leaveRoom() {

@@ -38,7 +38,11 @@ const BOT_TEMPLATES = [
   { name: 'Kaito', avatar: 'kaito', vip: 'BOT' },
   { name: 'Mina', avatar: 'mina', vip: 'BOT' },
   { name: 'Bảo', avatar: 'bao', vip: 'BOT' },
-  { name: 'Linh', avatar: 'linh', vip: 'BOT' }
+  { name: 'Linh', avatar: 'linh', vip: 'BOT' },
+  { name: 'Sora', avatar: 'kaito', vip: 'BOT' },
+  { name: 'Vy', avatar: 'mina', vip: 'BOT' },
+  { name: 'Long', avatar: 'bao', vip: 'BOT' },
+  { name: 'An', avatar: 'linh', vip: 'BOT' }
 ];
 
 function genRoomCode() {
@@ -173,7 +177,7 @@ async function handleApi(req, res, urlObj) {
     const hostName = String(body.name || 'Chủ Phòng').trim().slice(0, 18) || 'Chủ Phòng';
     const hostAvatar = VALID_AVATARS.includes(body.avatar) ? body.avatar : 'you';
     const cfg = { ...defaultConfig(), ...(body.config || {}) };
-    cfg.maxPlayers = Math.max(2, Math.min(8, Number(cfg.maxPlayers) || 4));
+    cfg.maxPlayers = Math.max(2, Math.min(12, Number(cfg.maxPlayers) || 4));
 
     const seats = new Array(cfg.maxPlayers).fill(null);
     seats[0] = { type: 'human', clientId, name: hostName, avatar: hostAvatar, vip: 'HOST', ready: true };
@@ -184,6 +188,7 @@ async function handleApi(req, res, urlObj) {
       hostId: clientId,
       inGame: false,
       lastGameState: null,
+      pendingPrompt: null,
       config: cfg,
       seats,
       chat: [{ sender: 'Hệ thống', text: `Phòng sáng tạo ${code} (${cfg.maxPlayers} ghế) đã mở! Chia sẻ mã hoặc link để mời bạn bè.`, ts: Date.now() }],
@@ -214,11 +219,12 @@ async function handleApi(req, res, urlObj) {
     return true;
   }
 
-  // GET /api/rooms/:code/state — HTTP fallback snapshot if a guest missed an SSE frame
+  // GET /api/rooms/:code/state — HTTP fallback snapshot + active remote prompt if a guest missed an SSE frame
   if (action === 'state' && method === 'GET') {
     sendJson(res, 200, {
       inGame: room.inGame,
       state: room.lastGameState || null,
+      pendingPrompt: room.inGame ? (room.pendingPrompt || null) : null,
       room: sanitizeRoom(room)
     });
     return true;
@@ -236,9 +242,12 @@ async function handleApi(req, res, urlObj) {
     if (typeof res.flushHeaders === 'function') res.flushHeaders();
     res.write(`retry: 2000\n\n`);
     res.write(`event: room_update\ndata: ${JSON.stringify(sanitizeRoom(room))}\n\n`);
-    // If match is already live (e.g. guest reconnected or joined SSE right as host started), push latest state immediately!
+    // If match is already live (e.g. guest reconnected or joined SSE right as host started), push latest state & pending prompt immediately!
     if (room.inGame && room.lastGameState && clientId !== room.hostId) {
       res.write(`event: game_state\ndata: ${JSON.stringify(room.lastGameState)}\n\n`);
+      if (room.pendingPrompt && (!room.pendingPrompt.targetClientId || room.pendingPrompt.targetClientId === clientId)) {
+        res.write(`event: remote_prompt\ndata: ${JSON.stringify(room.pendingPrompt)}\n\n`);
+      }
     }
     room.clients.set(clientId, res);
 
@@ -307,6 +316,9 @@ async function handleApi(req, res, urlObj) {
       const leavingName = room.seats[idx].name;
       room.seats[idx] = null;
       room.chat.push({ sender: 'Hệ thống', text: `${leavingName} đã rời phòng.`, ts: Date.now() });
+      if (room.pendingPrompt && room.pendingPrompt.targetClientId === cid) {
+        room.pendingPrompt = null;
+      }
       // Promote another human if host left
       if (room.hostId === cid) {
         const nextHuman = room.seats.find((s) => s && s.type === 'human');
@@ -315,6 +327,7 @@ async function handleApi(req, res, urlObj) {
           nextHuman.vip = 'HOST';
           room.inGame = false;
           room.lastGameState = null;
+          room.pendingPrompt = null;
         } else {
           rooms.delete(code);
           sendJson(res, 200, { ok: true, closed: true });
@@ -336,7 +349,7 @@ async function handleApi(req, res, urlObj) {
     if (body.config && isHost) {
       room.config = { ...room.config, ...body.config };
       if (body.config.maxPlayers !== undefined) {
-        const nextCap = Math.max(2, Math.min(8, Number(body.config.maxPlayers) || 4));
+        const nextCap = Math.max(2, Math.min(12, Number(body.config.maxPlayers) || 4));
         room.config.maxPlayers = nextCap;
         while (room.seats.length < nextCap) room.seats.push(null);
         while (room.seats.length > nextCap) {
@@ -350,7 +363,10 @@ async function handleApi(req, res, urlObj) {
 
     if (typeof body.inGame === 'boolean' && isHost) {
       room.inGame = body.inGame;
-      if (!body.inGame) room.lastGameState = null;
+      if (!body.inGame) {
+        room.lastGameState = null;
+        room.pendingPrompt = null;
+      }
     }
 
     if (body.addBot !== undefined && isHost) {
@@ -405,7 +421,7 @@ async function handleApi(req, res, urlObj) {
     return true;
   }
 
-  // POST /api/rooms/:code/relay — Real-time game state, VFX & player action relay
+  // POST /api/rooms/:code/relay — Real-time game state, VFX, prompts & player action relay
   if (action === 'relay' && method === 'POST') {
     const body = await readJsonBody(req);
     const { type, payload, clientId } = body;
@@ -418,9 +434,20 @@ async function handleApi(req, res, urlObj) {
           (payload.matchId && payload.matchId !== prev.matchId) ||
           (Number(payload.stateSeq) || 0) >= (Number(prev.stateSeq) || 0);
         if (isNewer) room.lastGameState = payload;
+      } else if (type === 'remote_prompt' && clientId === room.hostId && payload) {
+        room.pendingPrompt = payload;
+      } else if (type === 'remote_prompt_reply' && payload) {
+        if (room.pendingPrompt && room.pendingPrompt.promptId === payload.promptId) {
+          room.pendingPrompt = null;
+        }
+      } else if (type === 'remote_prompt_cancel' && clientId === room.hostId) {
+        if (!payload?.promptId || room.pendingPrompt?.promptId === payload.promptId) {
+          room.pendingPrompt = null;
+        }
       } else if ((type === 'game_over' || type === 'return_to_room') && clientId === room.hostId) {
         room.inGame = false;
         room.lastGameState = null;
+        room.pendingPrompt = null;
       }
       broadcastRoom(room, type, payload || {}, clientId || null);
     }

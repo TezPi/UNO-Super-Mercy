@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>UNO!™ Show 'Em No Mercy Plus — Official Arena</title>
-  <meta name="description" content="Chơi UNO Show 'Em No Mercy Plus chuẩn giao diện UNO! Mobile với 238 lá bài phép, cộng dồn không giới hạn, luật loại 25 lá và hiệu ứng motion cực đỉnh." />
+  <title>UNO!™ Official Multi-Mode Arena — No Mercy, Flip, All Wild, Flex, Teams, Party, Dare, Attack, Triple Play &amp; DOS</title>
+  <meta name="description" content="Chơi UNO! chính hiệu 14 chế độ: No Mercy Plus (238 lá), UNO Classic, Flip! 2 mặt, All Wild!, Flex!, Teams 2v2, Party! 12 người, Dare!, Attack! Máy Bắn Bài, Triple Play LED & DOS!" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23c80b18'/%3E%3Cellipse cx='32' cy='32' rx='26' ry='18' transform='rotate(-22 32 32)' fill='%23e52521' stroke='%23fff' stroke-width='4'/%3E%3Ctext x='32' y='40' text-anchor='middle' font-family='Arial Black,sans-serif' font-size='20' font-weight='900' fill='%23ffe124' stroke='%23111' stroke-width='1.5'%3EUNO%3C/text%3E%3C/svg%3E" />
   <link rel="preload" as="image" href="assets/ui/lobby_backdrop.webp" />
   <link rel="preload" as="image" href="assets/ui/arena_fiery.webp" />
@@ -16,6 +16,8 @@
   <link rel="preload" as="image" href="assets/atlas_1.webp" />
   <link rel="preload" as="image" href="assets/atlas_2.webp" />
   <link rel="preload" as="image" href="assets/atlas_3.webp" />
+  <link rel="preload" as="image" href="assets/atlas_4.webp" />
+  <link rel="preload" as="image" href="assets/atlas_5.webp" />
   <link rel="stylesheet" href="css/fonts.css" />
   <link rel="stylesheet" href="css/styles.css" />
   <link rel="stylesheet" href="css/vfx.css" />
@@ -23,9 +25,9 @@
 <body data-arena="fiery">
 
   <!-- =========================================================
-       LOBBY SCREEN — Studio-Crafted UNO!™ Mobile Game Lounge
+       LOBBY SCREEN — Studio-Crafted UNO!™ Official Multi-Mode Lounge
        ========================================================= -->
-  <section id="lobbyScreen" class="lobby-screen active" aria-label="Sảnh chờ UNO No Mercy Plus">
+  <section id="lobbyScreen" class="lobby-screen active" aria-label="Sảnh chờ UNO Official Arena">
     <div class="lobby-bg-scene" aria-hidden="true"></div>
 
     <!-- Top Game Header Bar -->
@@ -33,8 +35,8 @@
       <div class="lobby-brand-mini">
         <div class="uno-logo-emblem" aria-hidden="true"><span>UNO!</span></div>
         <div class="mini-title-group">
-          <h1 class="lobby-title-main">NO MERCY PLUS</h1>
-          <span class="lobby-title-sub">238 LÁ PHÉP • SHOW 'EM NO MERCY</span>
+          <h1 class="lobby-title-main">UNO! OFFICIAL ARENA</h1>
+          <span class="lobby-title-sub">14 CHẾ ĐỘ CHÍNH HÃNG • 357 LÁ PHÉP • UNO &amp; DOS</span>
         </div>
       </div>
 
@@ -51,13 +53,13 @@
           <span class="icon-slot" data-icon="crown"></span>
           <span>XẾP HẠNG</span>
         </button>
-        <button id="btnOpenCodexLobby" type="button" class="green-help-btn" title="Luật chơi & Thư viện 238 lá">?</button>
+        <button id="btnOpenCodexLobby" type="button" class="green-help-btn" title="Luật chơi & Thư viện 357 lá">?</button>
       </div>
     </header>
 
     <!-- Main Center Stage -->
     <main class="lobby-stage">
-      <!-- Top Control Strip: Player Count + Real Painted Arena Thumbnails -->
+      <!-- Top Control Strip: Player Count (2-12) + Real Painted Arena Thumbnails -->
       <div class="lobby-top-controls">
         <div class="blue-seg-group player-count-group" id="playerCountSeg" aria-label="Số người chơi">
           <span class="seg-group-title"><span class="icon-slot" data-icon="users"></span><span>Số người:</span></span>
@@ -68,6 +70,8 @@
           <button type="button" class="blue-seg-btn count-btn" data-val="6">6</button>
           <button type="button" class="blue-seg-btn count-btn" data-val="7">7</button>
           <button type="button" class="blue-seg-btn count-btn" data-val="8">8</button>
+          <button type="button" class="blue-seg-btn count-btn" data-val="10">10</button>
+          <button type="button" class="blue-seg-btn count-btn" data-val="12">12</button>
         </div>
 
         <div class="arena-picker" id="arenaSwatches" aria-label="Chọn bàn đấu">
@@ -90,7 +94,16 @@
         </div>
       </div>
 
-      <!-- Horizontal UNO! Mobile Game Mode Cards -->
+      <!-- Category Filter Bar for All 14 Official UNO & DOS Modes -->
+      <div class="mode-category-bar" id="modeCategoryTabs" role="tablist" aria-label="Nhóm chế độ chơi">
+        <button type="button" class="mode-cat-btn active" data-cat="all">Tất Cả (14)</button>
+        <button type="button" class="mode-cat-btn" data-cat="mercy">No Mercy (4)</button>
+        <button type="button" class="mode-cat-btn" data-cat="official">UNO Chính Hiệu (4)</button>
+        <button type="button" class="mode-cat-btn" data-cat="party">Đội &amp; Tiệc (3)</button>
+        <button type="button" class="mode-cat-btn" data-cat="machine">Máy &amp; DOS (3)</button>
+      </div>
+
+      <!-- Horizontal Scrollable / Grid UNO! Mobile Game Mode Cards -->
       <div id="deckModeList" class="mode-cards-row" role="radiogroup" aria-label="Chọn chế độ chơi"></div>
 
       <!-- Sculpted Game Command Bar -->
@@ -101,6 +114,8 @@
             <div class="seg-control" id="cardBackSeg">
               <button type="button" class="seg-btn active" data-val="Card_Back_Rainbow">Rainbow</button>
               <button type="button" class="seg-btn" data-val="Card_Back_Red">Classic</button>
+              <button type="button" class="seg-btn" data-val="Card_Back_Flip_Dark">Flip Dark</button>
+              <button type="button" class="seg-btn" data-val="Card_Back_DOS">DOS</button>
             </div>
           </div>
 
@@ -129,7 +144,7 @@
           </button>
           <button id="btnCodexCardsLobby" type="button" class="arcade-btn btn-cyan">
             <span class="icon-slot" data-icon="cards"></span>
-            <span class="btn-text">238 LÁ &amp; PHÉP</span>
+            <span class="btn-text">357 LÁ &amp; PHÉP</span>
           </button>
           <button id="btnStartGame" type="button" class="arcade-btn btn-play-now">
             <span class="btn-shine"></span>
@@ -170,17 +185,24 @@
           <span>KO:</span>
           <strong id="mercyLimitBadge">25</strong>
         </div>
+        <div class="hud-pill mode-badge-pill" id="modeBadgePill" title="Chế độ hiện tại">
+          <span id="modeBadgeText">NO MERCY PLUS</span>
+        </div>
+        <div class="hud-pill triple-timer-pill hidden" id="tripleTimerPill" title="Đồng hồ đếm ngược Triple Play">
+          <span class="led-dot"></span>
+          <strong id="tripleTimerVal">12s</strong>
+        </div>
         <div class="hud-pill rule-badge hidden" id="activeRulePill"></div>
       </div>
 
       <div class="hud-center">
         <div id="actionTicker" class="action-ticker" aria-live="polite">
-          Chào mừng tới UNO! No Mercy Plus!
+          Chào mừng tới UNO! Official Arena!
         </div>
       </div>
 
       <div class="hud-right">
-        <button id="btnCodexGame" type="button" class="gold-hud-icon" title="Thư viện 238 lá & Test Hiệu Ứng">
+        <button id="btnCodexGame" type="button" class="gold-hud-icon" title="Thư viện 357 lá & Test Hiệu Ứng">
           <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5zm13 1h1a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-7a2 2 0 0 1-1.73-1H15a3 3 0 0 0 3-3V6z"/></svg>
         </button>
         <button id="btnSoundToggle" type="button" class="gold-hud-icon" title="Bật/Tắt âm thanh">
@@ -188,7 +210,7 @@
           <svg id="soundIconOff" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" fill="currentColor"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
         </button>
         <button id="btnThemeCycle" type="button" class="gold-hud-icon" title="Đổi bàn đấu & Thời tiết Map">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="12" cy="12" r="3.5"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3"><circle cx="12" cy="12" r="3.5"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l-.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
         </button>
         <button id="btnBackLobby" type="button" class="gold-hud-icon btn-exit" title="Về sảnh chính">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
@@ -196,11 +218,11 @@
       </div>
     </header>
 
-    <!-- Opponents Layer (Dynamic 1-7 opponent seats for 2-8 player tables) -->
+    <!-- Opponents Layer (Dynamic 1-11 opponent seats for 2-12 player tables) -->
     <div id="opponentsLayer" class="opponents-layer" aria-label="Danh sách đối thủ"></div>
 
     <!-- Upper-Left Draw Pile + Golden Diamond Cue -->
-    <div class="draw-pile-anchor">
+    <div class="draw-pile-anchor" id="drawPileAnchor">
       <button id="drawPileBtn" type="button" class="draw-pile-btn" aria-label="Rút bài">
         <div id="drawDiamondCue" class="draw-diamond-cue hidden" aria-hidden="true"></div>
         <div class="deck-thickness"></div>
@@ -209,6 +231,15 @@
         </div>
         <span id="deckCountBadge" class="deck-count-badge">180</span>
         <span id="drawPromptTag" class="draw-prompt-tag hidden">RÚT BÀI!</span>
+      </button>
+    </div>
+
+    <!-- UNO ATTACK! 3D Motorized Card Launcher Stage -->
+    <div id="attackLauncherStage" class="attack-launcher-stage hidden" aria-label="Máy bắn bài UNO Attack">
+      <button id="btnFireLauncher" type="button" class="attack-launcher-btn" title="Bấm nút Đỏ kích hoạt Máy Bắn Bài UNO Attack!">
+        <img src="assets/ui/uno_attack_launcher.webp" alt="Máy bắn bài UNO Attack 3D" class="attack-launcher-img" />
+        <span class="launcher-muzzle-flash" id="launcherMuzzleFlash" aria-hidden="true"></span>
+        <span class="launcher-badge" id="attackLauncherStatus">BẤM BẮN!</span>
       </button>
     </div>
 
@@ -241,7 +272,7 @@
         </div>
       </div>
 
-      <div class="discard-pile-wrapper">
+      <div class="discard-pile-wrapper" id="discardPileWrapper">
         <div id="discardPile" class="discard-pile"></div>
         <div id="activeColorBadge" class="active-color-badge" title="Màu hiện tại">
           <span class="color-half half-1"></span>
@@ -255,10 +286,35 @@
       </div>
     </div>
 
-    <!-- Target Selection Banner -->
-    <div id="targetPromptBanner" class="target-prompt-banner hidden">
-      <span class="icon-slot" data-icon="target"></span>
-      <span id="targetPromptText">Chọn một đối thủ trên bàn!</span>
+    <!-- UNO TRIPLE PLAY: 3-Pile Glowing LED Overload Tower Stage -->
+    <div id="triplePlayStage" class="triple-play-stage hidden" aria-label="Trụ đèn LED UNO Triple Play">
+      <div class="triple-stage-header">
+        <img src="assets/ui/uno_triple_play_tower.webp" alt="Trụ LED Triple Play" class="triple-tower-thumb" />
+        <div>
+          <strong>TRỤ LED TRIPLE PLAY</strong>
+          <span>Bấm chọn chồng đánh • Đèn Đỏ là sắp Quá Tải!</span>
+        </div>
+      </div>
+      <div id="triplePilesContainer" class="triple-piles-grid"></div>
+    </div>
+
+    <!-- DOS!: 2-4 Center Row Double-Sum Match Stage -->
+    <div id="dosCenterStage" class="dos-center-stage hidden" aria-label="Hàng bài giữa DOS">
+      <div class="dos-stage-header">
+        <span class="dos-logo-pill">DOS!</span>
+        <span id="dosSelectionHint" class="dos-selection-hint">Chọn 1 lá khớp số hoặc 2 lá CỘNG TỔNG rồi bấm vào chồng giữa!</span>
+        <button id="btnClearDosPick" type="button" class="mini-pill-btn hidden">Bỏ chọn</button>
+      </div>
+      <div id="dosCenterRowEl" class="dos-center-row"></div>
+    </div>
+
+    <!-- Target Selection Banner + Direct Candidate Picker -->
+    <div id="targetPromptBanner" class="target-prompt-banner hidden" role="dialog" aria-live="polite">
+      <div class="target-prompt-header">
+        <span class="icon-slot" data-icon="target"></span>
+        <span id="targetPromptText">Chọn một đối thủ trên bàn!</span>
+      </div>
+      <div id="targetCandidateButtons" class="target-candidate-buttons"></div>
     </div>
 
     <!-- Left Quick Chat Stickers Drawer -->
@@ -307,6 +363,13 @@
           <button id="btnTakePenalty" type="button" class="arcade-btn btn-danger hidden">
             <span class="btn-text" id="btnTakePenaltyText">NHẬN +4 LÁ</span>
           </button>
+          <button id="btnFlexToggle" type="button" class="mini-pill-btn btn-flex-power hidden" title="Bật/Tắt Thẻ Quyền Năng UNO Flex!">
+            <span class="flex-led"></span>
+            <span id="btnFlexToggleText">⚡ POWER XANH ✓</span>
+          </button>
+          <button id="btnDosSubmit" type="button" class="arcade-btn btn-play-now small hidden">
+            <span class="btn-text" id="btnDosSubmitText">GHÉP DOS!</span>
+          </button>
           <button id="btnJumpPlayable" type="button" class="mini-pill-btn btn-playable-jump hidden" title="Cuộn tới lá bài đánh được">
             <span class="icon-slot" data-icon="bolt"></span>
             <span id="btnJumpPlayableText">Đánh được</span>
@@ -327,11 +390,11 @@
       </div>
     </footer>
 
-    <!-- Bottom-Right UNO! Enamel Arcade Sphere & Green Help Button -->
+    <!-- Bottom-Right UNO!/DOS! Enamel Arcade Sphere & Green Help Button -->
     <button id="btnUnoShout" type="button" class="uno-shout-btn" aria-label="Hô UNO!">
-      <span class="uno-btn-text">UNO!</span>
+      <span id="unoBtnText" class="uno-btn-text">UNO!</span>
     </button>
-    <button id="btnQuickHelp" type="button" class="green-help-btn corner-help" title="Luật chơi & Thư viện 238 lá">?</button>
+    <button id="btnQuickHelp" type="button" class="green-help-btn corner-help" title="Luật chơi & Thư viện 357 lá">?</button>
 
     <!-- Catch Opponent UNO! Button -->
     <button id="btnCatchUno" type="button" class="catch-uno-btn hidden">
@@ -369,6 +432,24 @@
     </div>
   </div>
 
+  <!-- UNO DARE! Challenge Modal -->
+  <div id="dareChallengeModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="dareTitle">
+    <div class="modal-box dare-modal">
+      <span id="darePackBadge" class="dare-pack-badge">PARTY DARE</span>
+      <h3 id="dareTitle" class="modal-title">THỬ THÁCH UNO DARE!</h3>
+      <p id="darePromptText" class="dare-prompt-text">Thực hiện thử thách ngay để thoát phạt rút bài!</p>
+      <p id="darePenaltyNote" class="modal-sub">Nếu từ chối thử thách, bạn sẽ phải rút thêm bài phạt.</p>
+      <div class="dare-actions">
+        <button id="btnAcceptDare" type="button" class="arcade-btn btn-play-now">
+          <span class="btn-text">CHẤP NHẬN THỬ THÁCH!</span>
+        </button>
+        <button id="btnRefuseDare" type="button" class="arcade-btn btn-danger">
+          <span class="btn-text" id="btnRefuseDareText">TỪ CHỐI &amp; RÚT +2 LÁ</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Wild Custom Rule Decree Modal -->
   <div id="customRuleModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-box decree-modal">
@@ -396,7 +477,7 @@
     <div class="modal-box ranks-modal">
       <div class="codex-header">
         <div>
-          <h3 class="modal-title">BẢNG XẾP HẠNG UNO! NO MERCY</h3>
+          <h3 class="modal-title">BẢNG XẾP HẠNG UNO! OFFICIAL ARENA</h3>
           <p class="modal-sub">Thắng trận để nhận xu thưởng và leo hạng Top 1!</p>
         </div>
         <button id="btnCloseRanks" type="button" class="close-modal-btn" aria-label="Đóng">✕</button>
@@ -405,42 +486,51 @@
     </div>
   </div>
 
-  <!-- 238-Card Codex & Spell Motion Showcase Modal -->
+  <!-- 357-Card Official Codex & Spell Motion Showcase Modal -->
   <div id="codexModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="codexTitle">
     <div class="modal-box codex-modal">
       <div class="codex-header">
         <div>
-          <h3 id="codexTitle" class="modal-title">THƯ VIỆN UNO NO MERCY PLUS (238 LÁ)</h3>
-          <p class="modal-sub">Xem luật từng lá bài & bấm <strong>Test Hiệu Ứng</strong> để xem motion phép ngay!</p>
+          <h3 id="codexTitle" class="modal-title">THƯ VIỆN UNO &amp; DOS CHÍNH HÃNG (357 LÁ)</h3>
+          <p class="modal-sub">Xem luật từng lá bài của 14 chế độ &amp; bấm <strong>Test Hiệu Ứng</strong> để xem motion phép ngay!</p>
         </div>
         <button id="btnCloseCodex" type="button" class="close-modal-btn" aria-label="Đóng">✕</button>
       </div>
       <div class="codex-toolbar">
         <div class="codex-tabs" id="codexTabs">
-          <button type="button" class="codex-tab active" data-filter="wild">Lá Phép Wild (114+)</button>
+          <button type="button" class="codex-tab active" data-filter="expansion">Bộ Mở Rộng (119)</button>
+          <button type="button" class="codex-tab" data-filter="wild">Phép No Mercy (114+)</button>
           <button type="button" class="codex-tab" data-filter="classic">Bộ Chuẩn (66)</button>
           <button type="button" class="codex-tab" data-filter="scifi">Bộ Sci-Fi (48)</button>
-          <button type="button" class="codex-tab" data-filter="rules">Luật Chơi</button>
+          <button type="button" class="codex-tab" data-filter="rules">Luật 14 Chế Độ</button>
         </div>
-        <input id="codexSearch" type="search" class="codex-search" placeholder="Tìm lá bài (Shield, +25, Freeze...)" />
+        <input id="codexSearch" type="search" class="codex-search" placeholder="Tìm lá bài (Flip, Flex, DOS, Hit 2, Shield...)" />
       </div>
       <div id="codexContent" class="codex-grid"></div>
       <div id="codexRulesView" class="codex-rules hidden">
         <div class="rule-card">
-          <h4>1. Luật No Mercy (Loại Trực Tiếp 25 Lá)</h4>
-          <p>Bất kỳ ai có từ <strong>25 lá bài trở lên</strong> trên tay sẽ lập tức bị <strong>ELIMINATED (Loại khỏi bàn)</strong>! Bạn thắng bằng cách hết bài đầu tiên HOẶC là người duy nhất còn sống sót.</p>
+          <h4>1. UNO No Mercy Plus (238 Lá) &amp; Classic (112 Lá)</h4>
+          <p><strong>No Mercy Plus</strong>: Loại trực tiếp khi đủ 25 lá, cộng dồn không giới hạn, luật 0 Chuyền &amp; 7 Đổi cùng 114+ lá phép Wild tối thượng.<br/><strong>UNO Classic</strong>: Bộ 112 lá chuẩn luật gốc kèm 3 lá Wild Tự Viết Sắc Lệnh &amp; 1 lá Swap Hands!</p>
         </div>
         <div class="rule-card">
-          <h4>2. Cộng Dồn Rút Bài (Stacking)</h4>
-          <p>Khi bị tấn công bằng lá rút (+2, +4, +6, +10, +15, +20, +25, +30...), bạn có thể <strong>chồng lá rút có giá trị BẰNG HOẶC LỚN HƠN</strong> bất kể màu sắc để dồn toàn bộ chuỗi phạt sang người kế tiếp — hoặc dùng <strong>Khiên / Phản Đòn / Nhân Đôi x2 / Hồi Sinh -10</strong> để lật kèo!</p>
+          <h4>2. UNO Flip! (Bài 2 Mặt Sáng ↔ Tối)</h4>
+          <p>Mỗi lá có <strong>2 mặt thật</strong>! Đánh lá <strong>FLIP</strong> để lật toàn bộ bài trên tay, chồng rút và bàn đấu sang <strong>Mặt Tối</strong> (Hồng Neon / Ngọc Lam / Cam Rực / Tím Huyền) với hình phạt cực gắt: <strong>+5, Cấm Cả Bàn &amp; Rút Tới Đúng Màu</strong>!</p>
         </div>
         <div class="rule-card">
-          <h4>3. Luật Số 0 (Chuyền Bài) & Số 7 (Đổi Bài)</h4>
-          <p>Đánh bất kỳ lá <strong>Số 0</strong> nào: toàn bộ người chơi chuyền tay bài theo chiều đánh hiện tại. Đánh bất kỳ lá <strong>Số 7</strong> nào: chọn 1 đối thủ để hoán đổi toàn bộ bài!</p>
+          <h4>3. UNO All Wild! &amp; UNO Flex! (Power Card ⚡)</h4>
+          <p><strong>All Wild!</strong>: 100% lá đều là Wild — không cần ghép màu/số, đấu trí thuần bằng Target +2, Skip Two, Forced Swap &amp; +4!<br/><strong>UNO Flex!</strong>: Kèm <strong>Thẻ Quyền Năng (Xanh ✓ / Đỏ ✗)</strong> và lá Flex 2 màu — bấm nút <strong>⚡ POWER</strong> trước khi đánh để chuyển sang màu phụ hoặc kích hoạt siêu hiệu ứng Flex!</p>
         </div>
         <div class="rule-card">
-          <h4>4. Lá Phép Đặc Biệt No Mercy Plus</h4>
-          <p>Hơn 114 lá Wild phép độc quyền: <strong>Chỉ Định Tấn Công (+4 đến +50)</strong>, <strong>Toàn Bàn Rút Bài</strong>, <strong>Đóng Băng Lượt</strong>, <strong>Gương Phản Đòn</strong>, <strong>Khiên Tận Thế</strong>, <strong>Miễn Tử No Mercy</strong>, <strong>Song Màu Âm Dương</strong>, <strong>Khóa Màu</strong>, <strong>Cướp Bài</strong>, <strong>Hỗn Loạn Xáo Bài</strong> và nhiều hơn nữa!</p>
+          <h4>4. UNO Teams (2v2) &amp; UNO Party! (6–12 Người)</h4>
+          <p><strong>UNO Teams</strong>: Ghép cặp 2v2, dùng lá <strong>Pass</strong> chuyền bài hỗ trợ đồng đội, chi viện bài khi về đích sớm — thắng khi <strong>CẢ ĐỘI</strong> hết bài!<br/><strong>UNO Party!</strong>: Bàn tiệc 6–12 người (224 lá) bổ sung <strong>Point Taken</strong> (bầu chọn phạt phiếu), <strong>Drawn Together</strong> (xích 2 người cùng rút) &amp; <strong>Pile Up</strong>!</p>
+        </div>
+        <div class="rule-card">
+          <h4>5. UNO Dare!, UNO Attack! &amp; Triple Play LED</h4>
+          <p><strong>UNO Dare!</strong>: Chọn thực hiện thử thách tiệc vui nhộn để thoát phạt hoặc từ chối &amp; rút +2/+4 lá!<br/><strong>UNO Attack!</strong>: Bấm <strong>Máy Bắn Bài 3D</strong> — may mắn 0 lá hoặc bị bắn 1–10 lá!<br/><strong>Triple Play</strong>: 3 chồng đánh có <strong>Trụ Đèn LED</strong> (Xanh → Vàng → Đỏ Quá Tải) + đồng hồ 12 giây!</p>
+        </div>
+        <div class="rule-card">
+          <h4>6. DOS! (Ghép Cộng Tổng 2 Chồng Giữa)</h4>
+          <p>Chọn <strong>1 lá khớp số</strong> HOẶC <strong>2 lá cộng tổng bằng bài trên chồng giữa</strong> (vd <code>3 + 5 = 8</code>), dùng <strong>Wild #</strong> thay mọi số và <strong>Wild DOS 2</strong> khớp mọi màu! Ghép cùng màu nhận <strong>Color Match Bonus</strong> — nhớ hô <strong>DOS!</strong> khi còn 2 lá!</p>
         </div>
       </div>
     </div>
@@ -451,8 +541,8 @@
     <div class="modal-box creative-room-modal">
       <div class="codex-header">
         <div>
-          <h3 id="creativeRoomTitle" class="modal-title">PHÒNG SÁNG TẠO • MỜI BẠN BÈ</h3>
-          <p id="creativeRoomStatus" class="modal-sub">Tùy chỉnh luật sáng tạo, chọn bản đồ &amp; gửi mã mời bạn bè vào chơi cùng!</p>
+          <h3 id="creativeRoomTitle" class="modal-title">PHÒNG SÁNG TẠO • MỜI BẠN BÈ (TỐI ĐA 12 NGƯỜI)</h3>
+          <p id="creativeRoomStatus" class="modal-sub">Tùy chỉnh 14 chế độ UNO/DOS, bản đồ &amp; gửi mã mời bạn bè vào chơi cùng!</p>
         </div>
         <button id="btnCloseCreativeRoom" type="button" class="close-modal-btn" aria-label="Rời phòng">✕</button>
       </div>
@@ -476,7 +566,7 @@
 
       <!-- Two-Column Creative Room Workspace -->
       <div class="creative-room-grid">
-        <!-- Column 1: 2-8 Live Player Seats + Player Identity + Live Room Chat -->
+        <!-- Column 1: 2-12 Live Player Seats + Player Identity + Live Room Chat -->
         <div class="cr-col-left">
           <div class="cr-profile-bar">
             <span class="cr-small-label">Tên:</span>
@@ -534,19 +624,38 @@
               <button type="button" class="seg-btn active" data-val="4">4</button>
               <button type="button" class="seg-btn" data-val="5">5</button>
               <button type="button" class="seg-btn" data-val="6">6</button>
-              <button type="button" class="seg-btn" data-val="7">7</button>
               <button type="button" class="seg-btn" data-val="8">8</button>
+              <button type="button" class="seg-btn" data-val="10">10</button>
+              <button type="button" class="seg-btn" data-val="12">12</button>
             </div>
           </div>
 
           <div class="cr-rule-row">
-            <span class="cr-rule-label">Bộ bài</span>
-            <div class="seg-control" id="crDeckModeSeg">
-              <button type="button" class="seg-btn active" data-val="no_mercy_plus">Full 238</button>
-              <button type="button" class="seg-btn" data-val="wild_madness">Spell</button>
-              <button type="button" class="seg-btn" data-val="scifi_neon">Sci-Fi</button>
-              <button type="button" class="seg-btn" data-val="no_mercy_classic">Classic</button>
-            </div>
+            <span class="cr-rule-label">Chế độ UNO / DOS</span>
+            <select id="crDeckModeSelect" class="room-select" aria-label="Chọn chế độ UNO hoặc DOS">
+              <optgroup label="NO MERCY SERIES">
+                <option value="no_mercy_plus" selected>No Mercy Plus (238 Lá)</option>
+                <option value="wild_madness">Spell Madness (Phép Wild)</option>
+                <option value="scifi_neon">Sci-Fi Neon Arena</option>
+                <option value="no_mercy_classic">No Mercy Classic</option>
+              </optgroup>
+              <optgroup label="UNO CHÍNH HIỆU">
+                <option value="uno_classic">UNO Classic (112 Lá Gốc)</option>
+                <option value="uno_flip">UNO Flip! (2 Mặt Sáng / Tối)</option>
+                <option value="uno_all_wild">UNO All Wild! (100% Wild)</option>
+                <option value="uno_flex">UNO Flex! (Thẻ Quyền Năng ⚡)</option>
+              </optgroup>
+              <optgroup label="ĐỘI &amp; TIỆC ĐÔNG">
+                <option value="uno_teams">UNO Teams (Đấu Đội 2v2)</option>
+                <option value="uno_party">UNO Party! (224 Lá 6–12P)</option>
+                <option value="uno_dare">UNO Dare! (Thử Thách Tiệc)</option>
+              </optgroup>
+              <optgroup label="MÁY &amp; DOS">
+                <option value="uno_attack">UNO Attack! (Máy Bắn Bài 3D)</option>
+                <option value="uno_triple_play">UNO Triple Play (3 Chồng LED)</option>
+                <option value="dos_classic">DOS! (Ghép Cộng Tổng 2 Chồng)</option>
+              </optgroup>
+            </select>
           </div>
 
           <div class="cr-rule-row">
