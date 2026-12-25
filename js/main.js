@@ -748,6 +748,22 @@ function applyModeDefaultsToLobby(modeId) {
   }
 }
 
+function updateModeCarouselControls() {
+  const modeList = document.getElementById('deckModeList');
+  const btnL = document.getElementById('btnModeScrollLeft');
+  const btnR = document.getElementById('btnModeScrollRight');
+  if (!modeList || !btnL || !btnR) return;
+  const isCarousel = modeList.classList.contains('is-carousel');
+  const maxScroll = Math.max(0, modeList.scrollWidth - modeList.clientWidth);
+  const show = isCarousel && maxScroll > 8;
+  btnL.classList.toggle('hidden', !show);
+  btnR.classList.toggle('hidden', !show);
+  if (show) {
+    btnL.classList.toggle('at-edge', modeList.scrollLeft <= 4);
+    btnR.classList.toggle('at-edge', modeList.scrollLeft >= maxScroll - 4);
+  }
+}
+
 function renderLobbyModeCards() {
   const modeList = document.getElementById('deckModeList');
   if (!modeList) return;
@@ -760,6 +776,7 @@ function renderLobbyModeCards() {
   });
 
   modeList.classList.toggle('is-carousel', filtered.length > 4);
+  modeList.scrollLeft = 0;
 
   filtered.forEach((meta) => {
     const mode = DECK_MODES[meta.id];
@@ -780,7 +797,11 @@ function renderLobbyModeCards() {
       <div class="mc-desc">${mode.desc}</div>
       <div class="mc-reward-pill">${ICONS.coin}<span>${meta.reward}</span></div>
     `;
-    btn.addEventListener('click', () => {
+    btn.addEventListener('click', (e) => {
+      if (modeList.dataset.justDragged === '1') {
+        e.preventDefault();
+        return;
+      }
       sfx.click();
       lobbyConfig.deckMode = meta.id;
       applyModeDefaultsToLobby(meta.id);
@@ -788,11 +809,78 @@ function renderLobbyModeCards() {
     });
     modeList.appendChild(btn);
   });
+
+  requestAnimationFrame(updateModeCarouselControls);
 }
 
 function initLobby() {
   saveProfile();
   renderLobbyModeCards();
+
+  // Smooth horizontal carousel scrolling (arrow buttons, mouse wheel & click-drag) with zero hover repaint stutter!
+  const modeList = document.getElementById('deckModeList');
+  if (modeList) {
+    let scrollClearTimer = null;
+    const markScrolling = () => {
+      if (!modeList.classList.contains('is-scrolling')) modeList.classList.add('is-scrolling');
+      clearTimeout(scrollClearTimer);
+      scrollClearTimer = setTimeout(() => modeList.classList.remove('is-scrolling'), 130);
+      updateModeCarouselControls();
+    };
+    modeList.addEventListener('scroll', markScrolling, { passive: true });
+    modeList.addEventListener('wheel', (e) => {
+      if (!modeList.classList.contains('is-carousel')) return;
+      if (modeList.scrollWidth <= modeList.clientWidth + 8) return;
+      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+        e.preventDefault();
+        markScrolling();
+        modeList.scrollLeft += e.deltaY * 1.15;
+      }
+    }, { passive: false });
+
+    // Click-and-drag horizontal scrolling on desktop
+    let isDragging = false;
+    let dragStartX = 0;
+    let dragStartScroll = 0;
+    let movedPx = 0;
+    modeList.addEventListener('mousedown', (e) => {
+      if (!modeList.classList.contains('is-carousel') || e.button !== 0) return;
+      isDragging = true;
+      dragStartX = e.clientX;
+      dragStartScroll = modeList.scrollLeft;
+      movedPx = 0;
+      modeList.dataset.justDragged = '0';
+      modeList.classList.add('is-dragging');
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - dragStartX;
+      movedPx = Math.max(movedPx, Math.abs(dx));
+      if (movedPx > 6) {
+        modeList.dataset.justDragged = '1';
+        markScrolling();
+        modeList.scrollLeft = dragStartScroll - dx;
+      }
+    });
+    window.addEventListener('mouseup', () => {
+      if (!isDragging) return;
+      isDragging = false;
+      modeList.classList.remove('is-dragging');
+      if (movedPx > 6) {
+        setTimeout(() => { modeList.dataset.justDragged = '0'; }, 60);
+      }
+    });
+
+    const scrollModesBy = (dir) => {
+      sfx.click();
+      markScrolling();
+      const step = Math.max(260, Math.round(modeList.clientWidth * 0.68));
+      modeList.scrollBy({ left: dir * step, behavior: 'smooth' });
+    };
+    document.getElementById('btnModeScrollLeft')?.addEventListener('click', () => scrollModesBy(-1));
+    document.getElementById('btnModeScrollRight')?.addEventListener('click', () => scrollModesBy(1));
+    window.addEventListener('resize', updateModeCarouselControls, { passive: true });
+  }
 
   document.querySelectorAll('#modeCategoryTabs .mode-cat-btn').forEach((tab) => {
     tab.addEventListener('click', () => {

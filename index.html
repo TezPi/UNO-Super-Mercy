@@ -104,7 +104,11 @@
       </div>
 
       <!-- Horizontal Scrollable / Grid UNO! Mobile Game Mode Cards -->
-      <div id="deckModeList" class="mode-cards-row" role="radiogroup" aria-label="Chọn chế độ chơi"></div>
+      <div id="modeCarouselShell" class="mode-carousel-shell">
+        <button id="btnModeScrollLeft" type="button" class="mode-scroll-btn scroll-left hidden" aria-label="Cuộn chế độ sang trái">‹</button>
+        <div id="deckModeList" class="mode-cards-row" role="radiogroup" aria-label="Chọn chế độ chơi"></div>
+        <button id="btnModeScrollRight" type="button" class="mode-scroll-btn scroll-right hidden" aria-label="Cuộn chế độ sang phải">›</button>
+      </div>
 
       <!-- Sculpted Game Command Bar -->
       <div class="lobby-bottom-bar">
