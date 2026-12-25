@@ -104,8 +104,9 @@ body.shake-apocalypse .game-screen {
   border-radius: 22px;
   background: linear-gradient(135deg, rgba(16, 18, 28, 0.92), rgba(35, 12, 24, 0.92));
   border: 4px solid var(--vfx-accent, #ffd83b);
-  box-shadow: 0 0 46px var(--vfx-accent, #ffd83b), 0 18px 42px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 0 36px var(--vfx-accent, #ffd83b), 0 14px 32px rgba(0, 0, 0, 0.6);
   animation: bannerSlam 1.45s cubic-bezier(0.22, 1.25, 0.36, 1) forwards;
+  will-change: transform, opacity;
   text-align: center;
   max-width: 90vw;
 }
@@ -148,7 +149,7 @@ body.shake-apocalypse .game-screen {
   letter-spacing: 0.02em;
   paint-order: stroke fill;
   -webkit-text-stroke: 5px #0f0f14;
-  text-shadow: 0 4px 0 #0f0f14, 0 0 24px var(--vfx-accent, #ffd83b);
+  text-shadow: 0 4px 0 #0f0f14, 0 0 20px var(--vfx-accent, #ffd83b);
 }
 
 .vfx-banner-sub {
@@ -174,9 +175,10 @@ body.shake-apocalypse .game-screen {
   color: var(--stamp-color, #ffe124);
   paint-order: stroke fill;
   -webkit-text-stroke: 7px #111;
-  text-shadow: 0 6px 0 #111, 0 0 32px var(--stamp-glow, rgba(255, 225, 36, 0.9));
+  text-shadow: 0 6px 0 #111, 0 0 26px var(--stamp-glow, rgba(255, 225, 36, 0.85));
   transform: translate(-50%, -50%) scale(0.2);
   animation: stampBurst 1.15s cubic-bezier(0.22, 1.35, 0.36, 1) forwards;
+  will-change: transform, opacity;
   white-space: nowrap;
 }
 
@@ -188,21 +190,22 @@ body.shake-apocalypse .game-screen {
   100% { transform: translate(-50%, -74%) scale(1.3); opacity: 0; }
 }
 
-/* Shockwave Ring */
+/* Shockwave Ring (GPU-composited transform + opacity only, zero border-width reflow) */
 .vfx-shockwave {
   position: fixed;
   width: 60px;
   height: 60px;
   border-radius: 50%;
   border: 6px solid var(--ring-color, #ffd83b);
-  box-shadow: 0 0 28px var(--ring-color, #ffd83b), inset 0 0 18px var(--ring-color, #ffd83b);
+  box-shadow: 0 0 22px var(--ring-color, #ffd83b), inset 0 0 14px var(--ring-color, #ffd83b);
   transform: translate(-50%, -50%) scale(0.4);
-  animation: shockwaveExpand 0.72s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: shockwaveExpand 0.68s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
 }
 
 @keyframes shockwaveExpand {
-  0%   { transform: translate(-50%, -50%) scale(0.35); opacity: 1; border-width: 10px; }
-  100% { transform: translate(-50%, -50%) scale(8.2); opacity: 0; border-width: 1px; }
+  0%   { transform: translate(-50%, -50%) scale(0.35); opacity: 1; }
+  100% { transform: translate(-50%, -50%) scale(8.0); opacity: 0; }
 }
 
 /* Sniper Crosshair Lock */
@@ -212,6 +215,7 @@ body.shake-apocalypse .game-screen {
   height: 128px;
   transform: translate(-50%, -50%);
   animation: sniperLock 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
 }
 
 @keyframes sniperLock {
@@ -230,9 +234,10 @@ body.shake-apocalypse .game-screen {
   border-radius: 50%;
   border: 5px solid #38bdf8;
   background: radial-gradient(circle, rgba(56, 189, 248, 0.12) 30%, rgba(56, 189, 248, 0.52) 100%);
-  box-shadow: 0 0 42px #38bdf8, inset 0 0 32px rgba(255, 255, 255, 0.6);
+  box-shadow: 0 0 32px #38bdf8, inset 0 0 24px rgba(255, 255, 255, 0.55);
   transform: translate(-50%, -50%) scale(0.2);
   animation: shieldPop 1.15s cubic-bezier(0.22, 1.3, 0.36, 1) forwards;
+  will-change: transform, opacity;
 }
 
 @keyframes shieldPop {
@@ -242,14 +247,14 @@ body.shake-apocalypse .game-screen {
   100% { transform: translate(-50%, -50%) scale(1.38); opacity: 0; }
 }
 
-/* Ice Freeze Shatter Crystal */
+/* Ice Freeze Shatter Crystal (zero drop-shadow filter repaint) */
 .vfx-ice-crystal {
   position: fixed;
   width: 164px;
   height: 164px;
   transform: translate(-50%, -50%) scale(0.3);
-  filter: drop-shadow(0 0 24px #7dd3fc);
-  animation: iceSlam 1.2s cubic-bezier(0.22, 1.25, 0.36, 1) forwards;
+  animation: iceSlam 1.15s cubic-bezier(0.22, 1.25, 0.36, 1) forwards;
+  will-change: transform, opacity;
 }
 
 @keyframes iceSlam {
@@ -267,9 +272,10 @@ body.shake-apocalypse .game-screen {
   border-radius: 50%;
   border: 6px solid #fde047;
   background: radial-gradient(circle, rgba(254, 240, 138, 0.45) 0%, transparent 72%);
-  box-shadow: 0 0 48px #facc15;
+  box-shadow: 0 0 36px #facc15;
   transform: translate(-50%, -50%);
-  animation: haloRise 1.3s ease-out forwards;
+  animation: haloRise 1.25s ease-out forwards;
+  will-change: transform, opacity;
 }
 
 @keyframes haloRise {
@@ -283,7 +289,8 @@ body.shake-apocalypse .game-screen {
   position: fixed;
   inset: 0;
   background: radial-gradient(circle at 50% 50%, transparent 25%, var(--flash-color, rgba(220, 20, 30, 0.72)) 100%);
-  animation: vignetteFlash 1.1s ease-out forwards;
+  animation: vignetteFlash 1.05s ease-out forwards;
+  will-change: opacity;
 }
 
 @keyframes vignetteFlash {
@@ -303,8 +310,9 @@ body.shake-apocalypse .game-screen {
   background: repeating-linear-gradient(90deg, #e2e8f0 0 18px, #475569 18px 24px);
   border: 2px solid #0f172a;
   border-radius: 9px;
-  box-shadow: 0 0 20px rgba(255, 216, 59, 0.75);
-  animation: chainSlam 1.15s cubic-bezier(0.22, 1.3, 0.36, 1) forwards;
+  box-shadow: 0 0 16px rgba(255, 216, 59, 0.65);
+  animation: chainSlam 1.1s cubic-bezier(0.22, 1.3, 0.36, 1) forwards;
+  will-change: transform, opacity;
 }
 
 @keyframes chainSlam {
@@ -323,11 +331,32 @@ body.shake-apocalypse .game-screen {
     rgba(255, 224, 54, 0.34) 0deg 4deg,
     transparent 4deg 14deg
   );
-  animation: speedlineFlash 0.95s ease-out forwards;
+  animation: speedlineFlash 0.9s ease-out forwards;
+  will-change: transform, opacity;
 }
 
 @keyframes speedlineFlash {
   0%   { transform: scale(0.6) rotate(0deg); opacity: 0; }
   20%  { transform: scale(1) rotate(12deg); opacity: 1; }
   100% { transform: scale(1.25) rotate(36deg); opacity: 0; }
+}
+
+/* Ultra-Lite Mode overrides for VFX layer */
+body.perf-lite .vfx-speedlines,
+body.perf-lite .vfx-vignette-flash {
+  display: none !important;
+}
+
+body.perf-lite .vfx-banner {
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6);
+  animation-duration: 1.05s;
+}
+
+body.perf-lite .vfx-stamp {
+  text-shadow: 0 4px 0 #111;
+  animation-duration: 0.9s;
+}
+
+body.perf-lite .flying-card {
+  box-shadow: 0 8px 16px rgba(0, 0, 0, 0.45);
 }

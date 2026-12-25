@@ -77,6 +77,9 @@ class VFXEngine {
     this.flightLayer = null;
     this.edgeGlow = null;
 
+    this.lowFx = false;
+    this.glowSprites = new Map();
+
     this.particles = [];
     this.missiles = [];
     this.vortices = [];
@@ -91,6 +94,38 @@ class VFXEngine {
     this.running = false;
   }
 
+  setLowFx(enabled) {
+    this.lowFx = !!enabled;
+    this.resize();
+    if (this.lowFx) {
+      if (this.particles.length > 32) this.particles.length = 32;
+      if (this.coins.length > 16) this.coins.length = 16;
+    }
+  }
+
+  getGlowSprite(color) {
+    const key = color || '#ffe033';
+    let spr = this.glowSprites.get(key);
+    if (spr) return spr;
+    spr = document.createElement('canvas');
+    spr.width = 32;
+    spr.height = 32;
+    const gctx = spr.getContext('2d');
+    const g = gctx.createRadialGradient(16, 16, 1.5, 16, 16, 16);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.32, key);
+    g.addColorStop(0.68, key + '44');
+    g.addColorStop(1, key + '00');
+    gctx.fillStyle = g;
+    gctx.fillRect(0, 0, 32, 32);
+    if (this.glowSprites.size > 48) {
+      const firstKey = this.glowSprites.keys().next().value;
+      this.glowSprites.delete(firstKey);
+    }
+    this.glowSprites.set(key, spr);
+    return spr;
+  }
+
   getMapTheme() {
     const arena = document.body.dataset.arena || 'fiery';
     return MAP_ELEMENTAL[arena] || MAP_ELEMENTAL.fiery;
@@ -102,19 +137,22 @@ class VFXEngine {
     this.flightLayer = document.getElementById('flightLayer');
     this.edgeGlow = document.getElementById('arenaEdgeGlow');
     if (this.canvas) {
-      this.ctx = this.canvas.getContext('2d');
+      this.ctx = this.canvas.getContext('2d', { alpha: true, desynchronized: true });
       this.resize();
-      window.addEventListener('resize', () => this.resize());
+      window.addEventListener('resize', () => this.resize(), { passive: true });
     }
   }
 
   resize() {
     if (!this.canvas) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.canvas.width = window.innerWidth * dpr;
-    this.canvas.height = window.innerHeight * dpr;
-    this.canvas.style.width = `${window.innerWidth}px`;
-    this.canvas.style.height = `${window.innerHeight}px`;
+    // Cap DPR to 1.25 (or 1 in Lite mode) to cut full-screen pixel fill-rate by ~60-75%!
+    const dpr = this.lowFx ? 1 : Math.min(window.devicePixelRatio || 1, 1.25);
+    const w = Math.max(320, window.innerWidth);
+    const h = Math.max(240, window.innerHeight);
+    this.canvas.width = Math.round(w * dpr);
+    this.canvas.height = Math.round(h * dpr);
+    this.canvas.style.width = `${w}px`;
+    this.canvas.style.height = `${h}px`;
     if (this.ctx) this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   }
 
@@ -162,7 +200,7 @@ class VFXEngine {
   }
 
   // =========================================================================
-  // ADVANCED CANVAS 2D PRIMITIVES
+  // OPTIMIZED ZERO-SHADOWBLUR CANVAS 2D PRIMITIVES (Layered Neon Bloom!)
   // =========================================================================
   updateCracks(ctx) {
     for (let i = this.cracks.length - 1; i >= 0; i--) {
@@ -172,25 +210,26 @@ class VFXEngine {
       const progress = Math.min(1, (c.maxLife - c.life) / 8);
       const fade = Math.min(1, c.life / (c.maxLife * 0.45));
       ctx.save();
-      ctx.globalAlpha = fade;
-      ctx.strokeStyle = c.color;
-      ctx.shadowColor = c.color;
-      ctx.shadowBlur = 16;
       ctx.lineCap = 'round';
+      ctx.beginPath();
       for (const branch of c.branches) {
         const count = Math.max(2, Math.floor(branch.length * progress));
-        ctx.lineWidth = c.width;
-        ctx.beginPath();
         for (let k = 0; k < count; k++) {
           if (k === 0) ctx.moveTo(branch[k].x, branch[k].y);
           else ctx.lineTo(branch[k].x, branch[k].y);
         }
-        ctx.stroke();
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = Math.max(1.2, c.width * 0.36);
-        ctx.stroke();
-        ctx.strokeStyle = c.color;
       }
+      // Soft wide halo + crisp colored stroke + hot white core (ZERO shadowBlur!)
+      ctx.globalAlpha = fade * 0.34;
+      ctx.strokeStyle = c.color;
+      ctx.lineWidth = c.width * 2.8;
+      ctx.stroke();
+      ctx.globalAlpha = fade;
+      ctx.lineWidth = c.width;
+      ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(1.2, c.width * 0.36);
+      ctx.stroke();
       ctx.restore();
     }
   }
@@ -208,26 +247,20 @@ class VFXEngine {
       ctx.save();
       ctx.translate(v.x, v.y);
       ctx.rotate(v.rot);
-      ctx.globalAlpha = Math.min(1, scale * 0.92);
+      ctx.globalAlpha = Math.min(1, scale * 0.9);
 
-      // Outer radiant halo
-      const grad = ctx.createRadialGradient(0, 0, r * 0.15, 0, 0, r);
-      grad.addColorStop(0, 'rgba(255,255,255,0.28)');
-      grad.addColorStop(0.55, v.colorA + '55');
-      grad.addColorStop(1, 'rgba(0,0,0,0)');
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.arc(0, 0, r, 0, Math.PI * 2);
-      ctx.fill();
+      // Soft outer halo using cached glow sprite (zero per-frame gradient allocation)
+      const spr = this.getGlowSprite(v.colorA);
+      ctx.globalAlpha = Math.min(0.65, scale * 0.65);
+      ctx.drawImage(spr, -r, -r, r * 2, r * 2);
 
-      // Magic concentric dashed rune rings
+      // Magic concentric dashed rune rings (layered glow stroke, zero shadowBlur)
+      ctx.globalAlpha = Math.min(1, scale * 0.9);
       ctx.strokeStyle = v.colorA;
-      ctx.shadowColor = v.colorA;
-      ctx.shadowBlur = 18;
       ctx.lineWidth = 3.5;
       ctx.setLineDash([16, 10]);
       ctx.beginPath();
-      ctx.arc(0, 0, r * 0.9, 0, Math.PI * 2);
+      ctx.arc(0, 0, r * 0.88, 0, Math.PI * 2);
       ctx.stroke();
 
       ctx.rotate(-v.rot * 1.8);
@@ -235,21 +268,22 @@ class VFXEngine {
       ctx.lineWidth = 2.5;
       ctx.setLineDash([8, 8]);
       ctx.beginPath();
-      ctx.arc(0, 0, r * 0.62, 0, Math.PI * 2);
+      ctx.arc(0, 0, r * 0.6, 0, Math.PI * 2);
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Spiral elemental ribbons (4 arms)
-      for (let a = 0; a < 4; a++) {
+      // Spiral elemental ribbons (3 lightweight arms)
+      const arms = this.lowFx ? 2 : 4;
+      for (let a = 0; a < arms; a++) {
         ctx.save();
-        ctx.rotate((Math.PI / 2) * a + v.rot * 0.7);
+        ctx.rotate(((Math.PI * 2) / arms) * a + v.rot * 0.7);
         ctx.strokeStyle = a % 2 === 0 ? v.colorA : v.colorB;
-        ctx.lineWidth = 4;
+        ctx.lineWidth = 3.5;
         ctx.beginPath();
-        for (let s = 0; s <= 18; s++) {
-          const frac = s / 18;
-          const ang = frac * Math.PI * 1.5 * v.dir;
-          const rad = frac * r * 0.95;
+        for (let s = 0; s <= 12; s++) {
+          const frac = s / 12;
+          const ang = frac * Math.PI * 1.45 * v.dir;
+          const rad = frac * r * 0.92;
           const px = Math.cos(ang) * rad;
           const py = Math.sin(ang) * rad;
           if (s === 0) ctx.moveTo(px, py);
@@ -259,15 +293,14 @@ class VFXEngine {
         ctx.restore();
       }
 
-      // Geometric hex/polygon core for shields & arcane portals
       if (v.hex) {
         ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2.2;
+        ctx.lineWidth = 2;
         ctx.beginPath();
         for (let k = 0; k < 6; k++) {
           const ang = (Math.PI / 3) * k;
-          const px = Math.cos(ang) * r * 0.76;
-          const py = Math.sin(ang) * r * 0.76;
+          const px = Math.cos(ang) * r * 0.74;
+          const py = Math.sin(ang) * r * 0.74;
           if (k === 0) ctx.moveTo(px, py);
           else ctx.lineTo(px, py);
         }
@@ -286,14 +319,16 @@ class VFXEngine {
       const p = 1 - r.life / r.maxLife;
       const eased = 1 - Math.pow(1 - p, 3);
       const rad = r.r0 + (r.r1 - r.r0) * eased;
+      const lw = Math.max(1.5, r.width * (1 - p));
       ctx.save();
-      ctx.globalAlpha = (1 - p) * 0.95;
       ctx.strokeStyle = r.color;
-      ctx.shadowColor = r.color;
-      ctx.shadowBlur = 18;
-      ctx.lineWidth = Math.max(1.5, r.width * (1 - p));
       ctx.beginPath();
       ctx.arc(r.x, r.y, rad, 0, Math.PI * 2);
+      ctx.globalAlpha = (1 - p) * 0.32;
+      ctx.lineWidth = lw * 2.6;
+      ctx.stroke();
+      ctx.globalAlpha = (1 - p) * 0.95;
+      ctx.lineWidth = lw;
       ctx.stroke();
       ctx.restore();
     }
@@ -312,48 +347,46 @@ class VFXEngine {
       const x = inv * inv * m.x1 + 2 * inv * m.t * m.cx + m.t * m.t * m.x2;
       const y = inv * inv * m.y1 + 2 * inv * m.t * m.cy + m.t * m.t * m.y2;
       m.trail.push({ x, y });
-      if (m.trail.length > 14) m.trail.shift();
+      if (m.trail.length > 9) m.trail.shift();
 
-      // Emit glowing trail embers
-      if (Math.random() < 0.7) {
+      if (!this.lowFx && Math.random() < 0.35 && this.particles.length < 95) {
         this.particles.push({
           x, y,
-          vx: (Math.random() - 0.5) * 2.2,
-          vy: (Math.random() - 0.5) * 2.2,
+          vx: (Math.random() - 0.5) * 2.0,
+          vy: (Math.random() - 0.5) * 2.0,
           gravity: 0.03,
           drag: 0.94,
-          size: m.size * 0.48,
+          size: m.size * 0.45,
           color: m.color,
-          shape: m.shape || 'circle',
+          shape: 'circle',
           glow: true,
-          rot: Math.random() * Math.PI * 2,
-          vrot: 0.15,
-          life: 16,
-          maxLife: 16
+          rot: 0,
+          vrot: 0,
+          life: 14,
+          maxLife: 14
         });
       }
 
-      // Draw glowing comet tail
+      // Draw glowing comet tail (single polyline + cached sprite core — ZERO shadowBlur!)
       ctx.save();
-      for (let k = 1; k < m.trail.length; k++) {
-        const frac = k / m.trail.length;
+      if (m.trail.length > 1) {
         ctx.strokeStyle = m.color;
-        ctx.globalAlpha = frac * 0.88;
-        ctx.lineWidth = m.size * frac * 1.15;
         ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
         ctx.beginPath();
-        ctx.moveTo(m.trail[k - 1].x, m.trail[k - 1].y);
-        ctx.lineTo(m.trail[k].x, m.trail[k].y);
+        ctx.moveTo(m.trail[0].x, m.trail[0].y);
+        for (let k = 1; k < m.trail.length; k++) ctx.lineTo(m.trail[k].x, m.trail[k].y);
+        ctx.globalAlpha = 0.32;
+        ctx.lineWidth = m.size * 1.8;
+        ctx.stroke();
+        ctx.globalAlpha = 0.85;
+        ctx.lineWidth = m.size * 0.8;
         ctx.stroke();
       }
-      // Bright missile core
+      const spr = this.getGlowSprite(m.color);
+      const d = m.size * 4.4;
       ctx.globalAlpha = 1;
-      ctx.fillStyle = '#ffffff';
-      ctx.shadowColor = m.color;
-      ctx.shadowBlur = 22;
-      ctx.beginPath();
-      ctx.arc(x, y, m.size * 0.75, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.drawImage(spr, x - d * 0.5, y - d * 0.5, d, d);
       ctx.restore();
     }
   }
@@ -364,21 +397,23 @@ class VFXEngine {
       s.life--;
       if (s.life <= 0) { this.slashes.splice(i, 1); continue; }
       const p = 1 - s.life / s.maxLife;
-      const alpha = p < 0.25 ? p / 0.25 : 1 - (p - 0.25) / 0.75;
+      const alpha = Math.max(0, p < 0.25 ? p / 0.25 : 1 - (p - 0.25) / 0.75);
+      const lw = s.width * (1 - p * 0.55);
       ctx.save();
       ctx.translate(s.x, s.y);
       ctx.rotate(s.angle);
-      ctx.globalAlpha = Math.max(0, alpha);
-      ctx.strokeStyle = s.color;
-      ctx.shadowColor = s.color;
-      ctx.shadowBlur = 22;
-      ctx.lineWidth = s.width * (1 - p * 0.55);
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.arc(0, 0, s.radius, -0.95 + p * 0.4, 0.95 + p * 0.2);
+      ctx.strokeStyle = s.color;
+      ctx.globalAlpha = alpha * 0.34;
+      ctx.lineWidth = lw * 2.4;
+      ctx.stroke();
+      ctx.globalAlpha = alpha;
+      ctx.lineWidth = lw;
       ctx.stroke();
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = Math.max(2, s.width * 0.35 * (1 - p * 0.5));
+      ctx.lineWidth = Math.max(2, lw * 0.35);
       ctx.stroke();
       ctx.restore();
     }
@@ -390,19 +425,21 @@ class VFXEngine {
       b.life -= 1;
       if (b.life <= 0) { this.beams.splice(i, 1); continue; }
       const ratio = b.life / b.maxLife;
+      const lw = b.width * ratio;
       ctx.save();
-      ctx.globalAlpha = ratio;
-      ctx.strokeStyle = b.color;
-      ctx.shadowColor = b.color;
-      ctx.shadowBlur = 24;
-      ctx.lineWidth = b.width * ratio;
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(b.x1, b.y1);
       ctx.quadraticCurveTo(b.cx, b.cy, b.x2, b.y2);
+      ctx.strokeStyle = b.color;
+      ctx.globalAlpha = ratio * 0.32;
+      ctx.lineWidth = lw * 2.5;
+      ctx.stroke();
+      ctx.globalAlpha = ratio;
+      ctx.lineWidth = lw;
       ctx.stroke();
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = Math.max(2, b.width * ratio * 0.38);
+      ctx.lineWidth = Math.max(2, lw * 0.38);
       ctx.stroke();
       ctx.restore();
     }
@@ -415,17 +452,20 @@ class VFXEngine {
       if (l.life <= 0) { this.bolts.splice(i, 1); continue; }
       const ratio = l.life / l.maxLife;
       ctx.save();
-      ctx.globalAlpha = ratio;
-      ctx.strokeStyle = l.color;
-      ctx.shadowColor = l.color;
-      ctx.shadowBlur = 24;
-      ctx.lineWidth = l.width;
       ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      l.points.forEach((pt, idx) => {
+      for (let idx = 0; idx < l.points.length; idx++) {
+        const pt = l.points[idx];
         if (idx === 0) ctx.moveTo(pt.x, pt.y);
         else ctx.lineTo(pt.x, pt.y);
-      });
+      }
+      ctx.strokeStyle = l.color;
+      ctx.globalAlpha = ratio * 0.32;
+      ctx.lineWidth = l.width * 2.8;
+      ctx.stroke();
+      ctx.globalAlpha = ratio;
+      ctx.lineWidth = l.width;
       ctx.stroke();
       ctx.strokeStyle = '#ffffff';
       ctx.lineWidth = l.width * 0.42;
@@ -447,17 +487,23 @@ class VFXEngine {
       p.rot += p.vrot;
 
       const alpha = Math.min(1, p.life / (p.maxLife * 0.35));
+
+      // Ultra-fast pre-baked glow sprite path for circular sparks (ZERO shadowBlur!)
+      if (p.shape === 'circle' || !p.shape) {
+        const spr = this.getGlowSprite(p.color);
+        const d = p.size * (p.glow ? 4.2 : 2.6);
+        ctx.globalAlpha = alpha;
+        ctx.drawImage(spr, p.x - d * 0.5, p.y - d * 0.5, d, d);
+        continue;
+      }
+
       ctx.save();
       ctx.globalAlpha = alpha;
       ctx.translate(p.x, p.y);
       ctx.rotate(p.rot);
       ctx.fillStyle = p.color;
-      if (p.glow) {
-        ctx.shadowColor = p.color;
-        ctx.shadowBlur = 12;
-      }
       if (p.shape === 'rect') {
-        ctx.fillRect(-p.size / 2, -p.size / 3, p.size, p.size * 0.65);
+        ctx.fillRect(-p.size * 0.5, -p.size * 0.33, p.size, p.size * 0.65);
       } else if (p.shape === 'shard') {
         ctx.beginPath();
         ctx.moveTo(0, -p.size * 1.25);
@@ -479,22 +525,17 @@ class VFXEngine {
       } else if (p.shape === 'crystal') {
         ctx.strokeStyle = p.color;
         ctx.lineWidth = Math.max(1.5, p.size * 0.22);
-        for (let k = 0; k < 3; k++) {
-          ctx.rotate(Math.PI / 3);
-          ctx.beginPath();
-          ctx.moveTo(-p.size, 0); ctx.lineTo(p.size, 0);
-          ctx.stroke();
-        }
+        ctx.beginPath();
+        ctx.moveTo(-p.size, 0); ctx.lineTo(p.size, 0);
+        ctx.moveTo(0, -p.size); ctx.lineTo(0, p.size);
+        ctx.stroke();
       } else if (p.shape === 'star') {
         this.drawStar(ctx, 0, 0, 5, p.size, p.size * 0.45);
-        ctx.fill();
-      } else {
-        ctx.beginPath();
-        ctx.arc(0, 0, p.size, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.restore();
     }
+    ctx.globalAlpha = 1;
   }
 
   updateCoins(ctx, h) {
@@ -514,13 +555,8 @@ class VFXEngine {
       ctx.arc(0, 0, c.r, 0, Math.PI * 2);
       ctx.fillStyle = '#ffd700';
       ctx.fill();
-      ctx.lineWidth = 3;
+      ctx.lineWidth = 2.6;
       ctx.strokeStyle = '#b45309';
-      ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(0, 0, c.r * 0.68, 0, Math.PI * 2);
-      ctx.strokeStyle = '#fff59d';
-      ctx.lineWidth = 1.8;
       ctx.stroke();
       ctx.restore();
     }
@@ -541,61 +577,71 @@ class VFXEngine {
   }
 
   // =========================================================================
-  // SPAWNERS
+  // SPAWNERS (Smart Budgets & Hard Caps for Locked 60fps!)
   // =========================================================================
   burstParticles(x, y, count, colors, opts = {}) {
+    const scale = this.lowFx ? 0.32 : 0.58;
+    const maxTotal = this.lowFx ? 40 : 110;
+    const actualCount = Math.max(3, Math.round(count * scale));
     const speed = opts.speed || 9;
     const size = opts.size || 6;
     const shape = opts.shape || this.getMapTheme().particleShape;
     const gravity = opts.gravity ?? 0.12;
-    const life = opts.life || 44;
-    for (let i = 0; i < count; i++) {
-      const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.55;
-      const spd = speed * (0.35 + Math.random() * 0.95);
+    const life = Math.round((opts.life || 40) * 0.85);
+    for (let i = 0; i < actualCount; i++) {
+      const ang = (Math.PI * 2 * i) / actualCount + (Math.random() - 0.5) * 0.55;
+      const spd = speed * (0.35 + Math.random() * 0.9);
       this.particles.push({
         x, y,
         vx: Math.cos(ang) * spd,
         vy: Math.sin(ang) * spd - (opts.lift || 0),
         gravity,
         drag: opts.drag || 0.955,
-        size: size * (0.6 + Math.random() * 0.85),
+        size: size * (0.65 + Math.random() * 0.75),
         color: colors[i % colors.length],
         shape,
         glow: opts.glow ?? true,
         rot: Math.random() * Math.PI * 2,
-        vrot: (Math.random() - 0.5) * 0.28,
-        life: life + Math.floor(Math.random() * 18),
-        maxLife: life + 18
+        vrot: (Math.random() - 0.5) * 0.25,
+        life: life + Math.floor(Math.random() * 14),
+        maxLife: life + 14
       });
+    }
+    if (this.particles.length > maxTotal) {
+      this.particles.splice(0, this.particles.length - maxTotal);
     }
     this.ensureLoop();
   }
 
-  spawnRing(x, y, r0, r1, color, width = 8, life = 28) {
+  spawnRing(x, y, r0, r1, color, width = 8, life = 26) {
+    if (this.rings.length > 10) this.rings.shift();
     this.rings.push({ x, y, r0, r1, color, width, life, maxLife: life });
     this.ensureLoop();
   }
 
   spawnVortex(x, y, radius, colorA, colorB, opts = {}) {
+    if (this.vortices.length > 3) this.vortices.shift();
     this.vortices.push({
       x, y, radius, colorA, colorB,
       rot: Math.random() * Math.PI * 2,
       speed: (opts.speed || 0.09) * (opts.dir ?? 1),
       dir: opts.dir ?? 1,
       hex: opts.hex ?? false,
-      life: opts.life || 56,
-      maxLife: opts.life || 56
+      life: Math.round((opts.life || 50) * (this.lowFx ? 0.65 : 0.88)),
+      maxLife: Math.round((opts.life || 50) * (this.lowFx ? 0.65 : 0.88))
     });
     this.ensureLoop();
   }
 
-  spawnCracks(x, y, color, rays = 7, maxLen = 135, width = 4, life = 54) {
+  spawnCracks(x, y, color, rays = 6, maxLen = 135, width = 4, life = 46) {
+    if (this.lowFx) return;
+    const actualRays = Math.min(rays, 7);
     const branches = [];
-    for (let i = 0; i < rays; i++) {
-      const baseAng = (Math.PI * 2 * i) / rays + (Math.random() - 0.5) * 0.4;
+    for (let i = 0; i < actualRays; i++) {
+      const baseAng = (Math.PI * 2 * i) / actualRays + (Math.random() - 0.5) * 0.4;
       const pts = [{ x, y }];
       let cx = x, cy = y;
-      const steps = 5;
+      const steps = 4;
       for (let s = 1; s <= steps; s++) {
         const ang = baseAng + (Math.random() - 0.5) * 0.45;
         const dist = (maxLen / steps) * (0.75 + Math.random() * 0.5);
@@ -605,16 +651,19 @@ class VFXEngine {
       }
       branches.push(pts);
     }
+    if (this.cracks.length > 4) this.cracks.shift();
     this.cracks.push({ branches, color, width, life, maxLife: life });
     this.ensureLoop();
   }
 
   spawnSlash(x, y, color, radius = 84, angle = -0.6, width = 12, life = 20) {
+    if (this.slashes.length > 8) this.slashes.shift();
     this.slashes.push({ x, y, color, radius, angle, width, life, maxLife: life });
     this.ensureLoop();
   }
 
   spawnMissile(fromPt, toPt, color, opts = {}) {
+    if (this.missiles.length > (this.lowFx ? 4 : 10)) return;
     const midX = (fromPt.x + toPt.x) / 2;
     const midY = (fromPt.y + toPt.y) / 2;
     const spread = opts.spread ?? 160;
@@ -625,8 +674,8 @@ class VFXEngine {
       x2: toPt.x, y2: toPt.y,
       cx, cy,
       t: 0,
-      speed: opts.speed || 0.048,
-      size: opts.size || 9,
+      speed: opts.speed || 0.052,
+      size: opts.size || 8.5,
       color,
       shape: opts.shape || this.getMapTheme().particleShape,
       trail: [],
@@ -635,21 +684,23 @@ class VFXEngine {
     this.ensureLoop();
   }
 
-  spawnBeam(x1, y1, x2, y2, color = '#ff3b30', width = 14, life = 28) {
+  spawnBeam(x1, y1, x2, y2, color = '#ff3b30', width = 14, life = 24) {
+    if (this.beams.length > 6) this.beams.shift();
     const mx = (x1 + x2) / 2 + (Math.random() - 0.5) * 90;
     const my = (y1 + y2) / 2 - 40 + (Math.random() - 0.5) * 60;
     this.beams.push({ x1, y1, x2, y2, cx: mx, cy: my, color, width, life, maxLife: life });
     this.ensureLoop();
   }
 
-  spawnLightning(x1, y1, x2, y2, color = '#ffe033', width = 6, life = 24) {
-    const segs = 11;
+  spawnLightning(x1, y1, x2, y2, color = '#ffe033', width = 6, life = 20) {
+    if (this.bolts.length > (this.lowFx ? 3 : 8)) this.bolts.shift();
+    const segs = 9;
     const points = [{ x: x1, y: y1 }];
     for (let i = 1; i < segs; i++) {
       const t = i / segs;
       points.push({
-        x: x1 + (x2 - x1) * t + (Math.random() - 0.5) * 64,
-        y: y1 + (y2 - y1) * t + (Math.random() - 0.5) * 64
+        x: x1 + (x2 - x1) * t + (Math.random() - 0.5) * 58,
+        y: y1 + (y2 - y1) * t + (Math.random() - 0.5) * 58
       });
     }
     points.push({ x: x2, y: y2 });
@@ -657,33 +708,36 @@ class VFXEngine {
     this.ensureLoop();
   }
 
-  spawnCoinShower(count = 45) {
+  spawnCoinShower(count = 32) {
     const w = window.innerWidth;
-    for (let i = 0; i < count; i++) {
+    const actual = this.lowFx ? Math.min(14, Math.round(count * 0.3)) : Math.min(34, Math.round(count * 0.55));
+    for (let i = 0; i < actual; i++) {
       this.coins.push({
         x: w * 0.15 + Math.random() * w * 0.7,
-        y: -20 - Math.random() * 240,
-        vx: (Math.random() - 0.5) * 7,
-        vy: 3 + Math.random() * 6,
-        r: 12 + Math.random() * 8,
+        y: -20 - Math.random() * 200,
+        vx: (Math.random() - 0.5) * 6.5,
+        vy: 3.5 + Math.random() * 5.5,
+        r: 11 + Math.random() * 7,
         spin: Math.random() * Math.PI * 2,
-        vspin: 0.18 + Math.random() * 0.2,
-        life: 130 + Math.floor(Math.random() * 60)
+        vspin: 0.18 + Math.random() * 0.18,
+        life: 115 + Math.floor(Math.random() * 45)
       });
     }
+    if (this.coins.length > 40) this.coins.splice(0, this.coins.length - 40);
     this.ensureLoop();
   }
 
   shake(level = 'light') {
+    if (this.lowFx) return;
     const cls = level === 'apocalypse' ? 'shake-apocalypse' : level === 'heavy' ? 'shake-heavy' : 'shake-light';
     document.body.classList.remove('shake-light', 'shake-heavy', 'shake-apocalypse');
     void document.body.offsetWidth;
     document.body.classList.add(cls);
-    setTimeout(() => document.body.classList.remove(cls), 820);
+    setTimeout(() => document.body.classList.remove(cls), 780);
   }
 
   pulseEdge(mode = 'uno', duration = 1100) {
-    if (!this.edgeGlow) return;
+    if (!this.edgeGlow || this.lowFx) return;
     this.edgeGlow.classList.remove('pulse-uno', 'pulse-danger');
     void this.edgeGlow.offsetWidth;
     this.edgeGlow.classList.add(mode === 'danger' ? 'pulse-danger' : 'pulse-uno');
@@ -705,16 +759,18 @@ class VFXEngine {
   }
 
   spawnShockwave(x, y, color = '#ffe033') {
-    this.spawnRing(x, y, 18, 220, color, 10, 30);
-    this.spawnOverlayEl('div', 'vfx-shockwave', {
-      left: `${x}px`, top: `${y}px`, '--ring-color': color
-    }, '', 760);
+    this.spawnRing(x, y, 18, 210, color, 9, 26);
+    if (!this.lowFx) {
+      this.spawnOverlayEl('div', 'vfx-shockwave', {
+        left: `${x}px`, top: `${y}px`, '--ring-color': color
+      }, '', 720);
+    }
   }
 
   spawnStamp(x, y, text, color = '#ffe124', glow = 'rgba(255,225,36,0.9)') {
     this.spawnOverlayEl('div', 'vfx-stamp', {
       left: `${x}px`, top: `${y}px`, '--stamp-color': color, '--stamp-glow': glow
-    }, text, 1250);
+    }, text, 1200);
   }
 
   spawnBanner(title, sub, accent = '#ffe033', cardImg = null) {
@@ -730,29 +786,29 @@ class VFXEngine {
       <div class="vfx-banner-element">${theme.name.toUpperCase()}</div>
       <div class="vfx-banner-title">${title}</div>
       ${sub ? `<div class="vfx-banner-sub">${sub}</div>` : ''}
-    `, 1550);
+    `, 1500);
   }
 
   spawnVignette(color = 'rgba(220, 20, 30, 0.72)') {
-    this.spawnOverlayEl('div', 'vfx-vignette-flash', { '--flash-color': color }, '', 1150);
+    if (this.lowFx) return;
+    this.spawnOverlayEl('div', 'vfx-vignette-flash', { '--flash-color': color }, '', 1050);
   }
 
   // =========================================================================
-  // ENHANCED UNO! CARD FLIGHT WITH ELEMENTAL COMET TRAIL
+  // OPTIMIZED UNO! CARD FLIGHT (GPU Web Animations + Minimal Sparks)
   // =========================================================================
   flyCard(fromPt, toPt, imgSrc, opts = {}) {
     if (!this.flightLayer) return Promise.resolve();
     const theme = this.getMapTheme();
-    // Launch subtle elemental spark ribbon along card's flight arc!
-    if (!opts.noTrail) {
-      const steps = 6;
+    if (!opts.noTrail && !this.lowFx) {
+      const steps = 3;
       for (let i = 0; i < steps; i++) {
         setTimeout(() => {
-          const t = i / steps;
+          const t = (i + 1) / (steps + 1);
           const x = fromPt.x + (toPt.x - fromPt.x) * t;
-          const y = fromPt.y + (toPt.y - fromPt.y) * t - Math.sin(t * Math.PI) * 52;
-          this.burstParticles(x, y, 2, theme.palette, { speed: 2.5, size: 4.5, life: 18, gravity: 0.04 });
-        }, i * 42);
+          const y = fromPt.y + (toPt.y - fromPt.y) * t - Math.sin(t * Math.PI) * 48;
+          this.burstParticles(x, y, 2, theme.palette, { speed: 2.2, size: 4, life: 15, gravity: 0.04, shape: 'circle' });
+        }, i * 55);
       }
     }
 
@@ -760,23 +816,23 @@ class VFXEngine {
       const el = document.createElement('div');
       el.className = 'flying-card';
       el.innerHTML = cardArtHTML(imgSrc);
-      const dur = opts.duration || 360;
-      const spin = opts.spin ?? (Math.random() * 24 - 12);
+      const dur = opts.duration || 330;
+      const spin = opts.spin ?? (Math.random() * 22 - 11);
       const scaleStart = opts.scaleStart ?? 0.92;
-      const scaleEnd = opts.scaleEnd ?? 1.05;
-      const arcLift = opts.arcLift ?? -58;
+      const scaleEnd = opts.scaleEnd ?? 1.04;
+      const arcLift = opts.arcLift ?? -54;
 
       el.style.left = `${fromPt.x}px`;
       el.style.top = `${fromPt.y}px`;
-      el.style.transform = `translate(-50%, -50%) scale(${scaleStart}) rotate(0deg)`;
+      el.style.transform = `translate3d(-50%, -50%, 0) scale(${scaleStart}) rotate(0deg)`;
       this.flightLayer.appendChild(el);
 
       const dx = toPt.x - fromPt.x;
       const dy = toPt.y - fromPt.y;
       const anim = el.animate([
-        { transform: `translate(-50%, -50%) translate(0px, 0px) scale(${scaleStart}) rotate(0deg)`, opacity: 0.95 },
-        { transform: `translate(-50%, -50%) translate(${dx * 0.5}px, ${dy * 0.5 + arcLift}px) scale(${Math.max(scaleStart, scaleEnd) * 1.14}) rotate(${spin * 0.6}deg)`, opacity: 1, offset: 0.52 },
-        { transform: `translate(-50%, -50%) translate(${dx}px, ${dy}px) scale(${scaleEnd}) rotate(${spin}deg)`, opacity: 1 }
+        { transform: `translate3d(-50%, -50%, 0) scale(${scaleStart}) rotate(0deg)`, opacity: 0.95 },
+        { transform: `translate3d(calc(-50% + ${dx * 0.5}px), calc(-50% + ${dy * 0.5 + arcLift}px), 0) scale(${Math.max(scaleStart, scaleEnd) * 1.1}) rotate(${spin * 0.6}deg)`, opacity: 1, offset: 0.52 },
+        { transform: `translate3d(calc(-50% + ${dx}px), calc(-50% + ${dy}px), 0) scale(${scaleEnd}) rotate(${spin}deg)`, opacity: 1 }
       ], {
         duration: dur,
         easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
@@ -791,62 +847,66 @@ class VFXEngine {
   }
 
   flyDrawBarrage(fromPt, toPt, backImg, count = 1) {
-    const visualCount = Math.min(count, 10);
+    const cap = this.lowFx ? 3 : 5;
+    const visualCount = Math.min(count, cap);
     for (let i = 0; i < visualCount; i++) {
       setTimeout(() => {
         sfx.cardDraw();
         this.flyCard(
           fromPt,
-          { x: toPt.x + (Math.random() - 0.5) * 32, y: toPt.y + (Math.random() - 0.5) * 24 },
+          { x: toPt.x + (Math.random() - 0.5) * 28, y: toPt.y + (Math.random() - 0.5) * 20 },
           backImg,
-          { duration: 280, scaleStart: 0.72, scaleEnd: 0.62, spin: (Math.random() - 0.5) * 36, arcLift: -38, noTrail: true }
+          { duration: 260, scaleStart: 0.72, scaleEnd: 0.62, spin: (Math.random() - 0.5) * 32, arcLift: -34, noTrail: true }
         );
       }, i * 55);
     }
   }
 
   flySwapArcs(ptA, ptB, backImg) {
-    for (let i = 0; i < 4; i++) {
+    const reps = this.lowFx ? 2 : 3;
+    for (let i = 0; i < reps; i++) {
       setTimeout(() => {
-        this.flyCard(ptA, ptB, backImg, { duration: 420, scaleStart: 0.68, scaleEnd: 0.68, arcLift: -95, spin: 24 });
-        this.flyCard(ptB, ptA, backImg, { duration: 420, scaleStart: 0.68, scaleEnd: 0.68, arcLift: 95, spin: -24 });
-      }, i * 70);
+        this.flyCard(ptA, ptB, backImg, { duration: 380, scaleStart: 0.68, scaleEnd: 0.68, arcLift: -85, spin: 22, noTrail: true });
+        this.flyCard(ptB, ptA, backImg, { duration: 380, scaleStart: 0.68, scaleEnd: 0.68, arcLift: 85, spin: -22, noTrail: true });
+      }, i * 75);
     }
   }
 
   flyRotateRing(seatPts, direction, backImg) {
     const n = seatPts.length;
     if (n < 2) return;
+    const perSeat = (this.lowFx || n > 6) ? 1 : 2;
     for (let i = 0; i < n; i++) {
       const next = (i + (direction >= 0 ? 1 : -1) + n) % n;
-      for (let k = 0; k < 3; k++) {
+      for (let k = 0; k < perSeat; k++) {
         setTimeout(() => {
           this.flyCard(seatPts[i], seatPts[next], backImg, {
-            duration: 460, scaleStart: 0.65, scaleEnd: 0.65, arcLift: -60, spin: direction >= 0 ? 28 : -28
+            duration: 420, scaleStart: 0.62, scaleEnd: 0.62, arcLift: -54, spin: direction >= 0 ? 24 : -24, noTrail: true
           });
-        }, k * 75);
+        }, k * 80);
       }
     }
   }
 
   // Helper: Launch homing elemental missile barrage from caster -> target!
   fireElementalBarrage(fromPt, toPt, count, theme, accentColor, onFinalHit) {
-    const clamped = Math.max(2, Math.min(count, 8));
+    const maxCap = this.lowFx ? 2 : 5;
+    const clamped = Math.max(1, Math.min(count, maxCap));
     for (let i = 0; i < clamped; i++) {
       setTimeout(() => {
         const col = i % 2 === 0 ? theme.primary : accentColor;
         this.spawnMissile(fromPt, toPt, col, {
-          speed: 0.045 + Math.random() * 0.02,
-          size: count >= 12 ? 12 : 8.5,
-          spread: 190,
+          speed: 0.05 + Math.random() * 0.02,
+          size: count >= 12 ? 10.5 : 8,
+          spread: 170,
           shape: theme.particleShape,
           onImpact: (ix, iy) => {
-            this.spawnRing(ix, iy, 12, 115, col, 6, 20);
-            this.burstParticles(ix, iy, 14, [col, ...theme.palette], { speed: 10, size: 6.5 });
+            this.spawnRing(ix, iy, 12, 110, col, 6, 18);
+            this.burstParticles(ix, iy, 10, [col, ...theme.palette], { speed: 9.5, size: 6 });
             if (i === clamped - 1 && onFinalHit) onFinalHit(ix, iy);
           }
         });
-      }, i * 65);
+      }, i * 70);
     }
   }
 

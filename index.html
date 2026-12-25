@@ -49,6 +49,10 @@
           <span class="icon-slot" data-icon="trophy"></span>
           <strong id="lobbyTrophies">0</strong>
         </div>
+        <button id="btnPerfToggleLobby" type="button" class="top-chip-btn perf-toggle-btn" title="Chuyển chế độ đồ họa: Mượt (tối ưu) hoặc Nhẹ (tối đa cho máy yếu)" aria-pressed="false">
+          <span class="perf-icon" aria-hidden="true">⚡</span>
+          <span class="perf-label">MƯỢT</span>
+        </button>
         <button id="btnOpenRanks" type="button" class="top-chip-btn" title="Bảng xếp hạng">
           <span class="icon-slot" data-icon="crown"></span>
           <span>XẾP HẠNG</span>
@@ -206,6 +210,10 @@
       </div>
 
       <div class="hud-right">
+        <button id="btnPerfToggleGame" type="button" class="perf-hud-pill" title="Chuyển chế độ đồ họa: Mượt (tối ưu) hoặc Nhẹ (tắt thời tiết & tối giản hiệu ứng cho máy yếu)" aria-pressed="false">
+          <span class="perf-icon" aria-hidden="true">⚡</span>
+          <span class="perf-label">Mượt</span>
+        </button>
         <button id="btnCodexGame" type="button" class="gold-hud-icon" title="Thư viện 357 lá & Test Hiệu Ứng">
           <svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5zm13 1h1a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-7a2 2 0 0 1-1.73-1H15a3 3 0 0 0 3-3V6z"/></svg>
         </button>
@@ -260,15 +268,16 @@
               <stop offset="0%" stop-color="var(--orb-color-2, #ffeb3b)" stop-opacity="0.98" />
               <stop offset="100%" stop-color="var(--orb-color-1, #ff9800)" stop-opacity="0.12" />
             </linearGradient>
-            <filter id="orbGlow" x="-30%" y="-30%" width="160%" height="160%">
-              <feGaussianBlur stdDeviation="5.5" result="blur" />
-              <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
-            </filter>
           </defs>
-          <path d="M 55 110 A 132 132 0 0 1 285 110" fill="none" stroke="url(#orbGrad1)" stroke-width="13" stroke-linecap="round" filter="url(#orbGlow)" />
-          <polygon points="298,128 265,113 292,90" fill="var(--orb-color-1, #ffeb3b)" filter="url(#orbGlow)" />
-          <path d="M 285 230 A 132 132 0 0 1 55 230" fill="none" stroke="url(#orbGrad2)" stroke-width="13" stroke-linecap="round" filter="url(#orbGlow)" />
-          <polygon points="42,212 75,227 48,250" fill="var(--orb-color-2, #ffeb3b)" filter="url(#orbGlow)" />
+          <!-- Lightweight double-stroke neon glow (zero feGaussianBlur SVG filter!) -->
+          <path d="M 55 110 A 132 132 0 0 1 285 110" fill="none" stroke="url(#orbGrad1)" stroke-width="24" stroke-opacity="0.28" stroke-linecap="round" />
+          <path d="M 55 110 A 132 132 0 0 1 285 110" fill="none" stroke="url(#orbGrad1)" stroke-width="12" stroke-linecap="round" />
+          <polygon points="301,131 261,114 294,86" fill="var(--orb-color-1, #ffeb3b)" fill-opacity="0.3" />
+          <polygon points="298,128 265,113 292,90" fill="var(--orb-color-1, #ffeb3b)" />
+          <path d="M 285 230 A 132 132 0 0 1 55 230" fill="none" stroke="url(#orbGrad2)" stroke-width="24" stroke-opacity="0.28" stroke-linecap="round" />
+          <path d="M 285 230 A 132 132 0 0 1 55 230" fill="none" stroke="url(#orbGrad2)" stroke-width="12" stroke-linecap="round" />
+          <polygon points="39,209 79,226 46,254" fill="var(--orb-color-2, #ffeb3b)" fill-opacity="0.3" />
+          <polygon points="42,212 75,227 48,250" fill="var(--orb-color-2, #ffeb3b)" />
         </svg>
         <div id="colorLockOverlay" class="color-lock-overlay hidden" title="Màu đang bị khóa!">
           <span class="icon-slot" data-icon="lock"></span>

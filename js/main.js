@@ -2715,6 +2715,13 @@ function wireGlobalControls() {
     document.getElementById('ranksModal').classList.add('hidden');
   });
 
+  const togglePerfMode = () => {
+    sfx.click();
+    applyPerfMode(!perfLiteMode, true);
+  };
+  document.getElementById('btnPerfToggleLobby')?.addEventListener('click', togglePerfMode);
+  document.getElementById('btnPerfToggleGame')?.addEventListener('click', togglePerfMode);
+
   document.getElementById('btnSoundToggle').addEventListener('click', () => {
     const on = sfx.toggle();
     document.getElementById('soundIconOn').classList.toggle('hidden', !on);
@@ -2777,10 +2784,60 @@ function wireGlobalControls() {
   document.getElementById('codexSearch').addEventListener('input', renderCodex);
 }
 
+let perfLiteMode = false;
+function loadSavedPerfLite() {
+  try {
+    return localStorage.getItem('uno_perf_lite') === '1';
+  } catch {
+    return false;
+  }
+}
+
+function applyPerfMode(isLite, announce = false) {
+  perfLiteMode = Boolean(isLite);
+  try {
+    localStorage.setItem('uno_perf_lite', perfLiteMode ? '1' : '0');
+  } catch {}
+
+  document.body.classList.toggle('perf-lite', perfLiteMode);
+  ambient.setLowPower(perfLiteMode);
+  vfx.setLowFx(perfLiteMode);
+
+  const btnLobby = document.getElementById('btnPerfToggleLobby');
+  if (btnLobby) {
+    btnLobby.classList.toggle('is-lite', perfLiteMode);
+    btnLobby.setAttribute('aria-pressed', String(perfLiteMode));
+    const iconEl = btnLobby.querySelector('.perf-icon');
+    const lblEl = btnLobby.querySelector('.perf-label');
+    if (iconEl) iconEl.textContent = perfLiteMode ? '🍃' : '⚡';
+    if (lblEl) lblEl.textContent = perfLiteMode ? 'NHẸ' : 'MƯỢT';
+  }
+
+  const btnGame = document.getElementById('btnPerfToggleGame');
+  if (btnGame) {
+    btnGame.classList.toggle('is-lite', perfLiteMode);
+    btnGame.setAttribute('aria-pressed', String(perfLiteMode));
+    const iconEl = btnGame.querySelector('.perf-icon');
+    const lblEl = btnGame.querySelector('.perf-label');
+    if (iconEl) iconEl.textContent = perfLiteMode ? '🍃' : '⚡';
+    if (lblEl) lblEl.textContent = perfLiteMode ? 'Nhẹ' : 'Mượt';
+  }
+
+  if (announce) {
+    const ticker = document.getElementById('actionTicker');
+    if (ticker) {
+      ticker.textContent = perfLiteMode
+        ? '🍃 Chế độ NHẸ: Đã tắt thời tiết & tối giản hiệu ứng cho máy yếu!'
+        : '⚡ Chế độ MƯỢT: Bật hiệu ứng & thời tiết tối ưu GPU!';
+    }
+  }
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   hydrateIconSlots();
   vfx.init();
   ambient.init();
+  applyPerfMode(loadSavedPerfLite(), false);
   initLobby();
   wireCreativeRoomControls();
   wireGlobalControls();
